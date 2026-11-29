@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CastDLC | Beta Test</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <canvas id="particles"></canvas>
+    <div class="bg-glow glow-1"></div>
+    <div class="bg-glow glow-2"></div>
+
+    <nav class="navbar">
+        <div class="logo">CastDLC</div>
+        <ul class="nav-links">
+            <li><a href="#features">Возможности</a></li>
+            <li><a href="#demo">Демо-меню</a></li>
+            <li><a href="#changelog">Обновления</a></li>
+            <li><a href="#install">Установка</a></li>
+            <li><a href="download.html" class="btn-nav">Скачать</a></li>
+        </ul>
+    </nav>
+
+    <header class="hero reveal">
+        <div class="hero-content">
+            <div class="badge" style="background: rgba(255, 170, 0, 0.1); color: #ffaa00; border-color: rgba(255, 170, 0, 0.2);">Beta Test · v1.0.1</div>
+            <h1>Не просто скрипт.<br>Это твой арсенал.</h1>
+            <p>Аимбот, Сайлент Аим, ESP, Зимний оверлей, Эмоции и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
+            <div class="buttons">
+                <a href="download.html" class="btn-primary">Скачать скрипт</a>
+                <a href="#demo" class="btn-secondary">Потыкать меню</a>
+            </div>
+        </div>
+    </header>
+
+    <section id="features" class="features">
+        <div class="section-header reveal">
+            <h2>Что внутри?</h2>
+            <p>Функции, которые дают преимущество и не ломают игру.</p>
+        </div>
+        
+        <div class="glass-grid">
+            <div class="glass-card large reveal">
+                <div class="icon-wrap">🎯</div>
+                <h3>Аимбот и Сайлент Аим</h3>
+                <p>Наводись на цель плавно или подменяй лучи выстрела. Настрой FOV, приоритеты (голова/тело) и предсказание движения.</p>
+            </div>
+            
+            <div class="glass-card reveal">
+                <div class="icon-wrap">👁️</div>
+                <h3>ESP и Chams</h3>
+                <p>Видь врагов сквозь стены. Подсветка, никнеймы, полоса HP и дистанция до цели.</p>
+            </div>
+            
+            <div class="glass-card reveal">
+                <div class="icon-wrap">❄️</div>
+                <h3>Зимний оверлей</h3>
+                <p>Снегопад, северное сияние и морозные углы. Атмосфера зимы прямо в игре.</p>
+            </div>
+
+            <div class="glass-card wide reveal">
+                <div class="icon-wrap">✨</div>
+                <h3>Эмоции и Click Warp</h3>
+                <p>Танцуй, смейся или используй Dab. А также телепорт по клику с 3D-рамкой.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ДЕМО-МЕНЮ -->
+    <section id="demo" class="demo-section">
+        <div class="section-header reveal">
+            <h2>Попробуй в деле</h2>
+            <p>Интерактивная демонстрация интерфейса CastDLC.</p>
+        </div>
+        
+        <div class="demo-container reveal">
+            <div class="demo-menu glass-card">
+                <div class="demo-header">
+                    <span class="demo-logo">CastDLC</span>
+                    <span class="demo-close">✕</span>
+                </div>
+                
+                <div class="demo-tabs">
+                    <div class="demo-tab active">Аимбот</div>
+                    <div class="demo-tab">Визуал</div>
+                    <div class="demo-tab">Разное</div>
+                </div>
+
+                <div class="demo-content">
+                    <!-- Аимбот -->
+                    <div class="demo-page active">
+                        <div class="demo-row">
+                            <span>Включить аим</span>
+                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
+                        </div>
+                        <div class="demo-row">
+                            <span>Плавность (Smooth)</span>
+                            <span class="demo-val">14</span>
+                        </div>
+                        <input type="range" class="demo-slider" min="1" max="100" value="14" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value">
+                        
+                        <div class="demo-row">
+                            <span>Сайлент Аим</span>
+                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
+                        </div>
+                        <div class="demo-row">
+                            <span>FOV</span>
+                            <span class="demo-val">90°</span>
+                        </div>
+                        <input type="range" class="demo-slider" min="10" max="180" value="90" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value + '°'">
+                    </div>
+                    
+                    <!-- Визуал -->
+                    <div class="demo-page">
+                        <div class="demo-row">
+                            <span>ESP Игроков</span>
+                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
+                        </div>
+                        <div class="demo-row">
+                            <span>Зимний оверлей</span>
+                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
+                        </div>
+                        <div class="demo-row">
+                            <span>Аура</span>
+                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Разное -->
+                    <div class="demo-page">
+                        <div class="demo-row">
+                            <span>Скорость ходьбы</span>
+                            <span class="demo-val">16</span>
+                        </div>
+                        <input type="range" class="demo-slider" min="16" max="100" value="16" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value">
+                        
+                        <div class="demo-row">
+                            <span>Прыжок</span>
+                            <span class="demo-val">50</span>
+                        </div>
+                        <input type="range" class="demo-slider" min="50" max="200" value="50" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value">
+                        
+                        <div class="demo-row">
+                            <span>Эмоция "Dab"</span>
+                            <button class="demo-btn">Выполнить</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="changelog" class="changelog">
+        <div class="section-header reveal">
+            <h2>История версий</h2>
+        </div>
+        <div class="timeline">
+            <div class="timeline-item reveal">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content glass-card">
+                    <div class="timeline-date" style="color: #a37aff;">ПАТЧ 1.0.1</div>
+                    <h4>Версия 1.0.1 (Beta)</h4>
+                    <p>
+                        • Исправлен Click Warp (теперь работает стабильно)<br>
+                        • Обновлён инвиз<br>
+                        • В ноуклип добавлены 2 новые функции<br>
+                        • Мелкие правки в Silent Aim<br>
+                        • Изменён дизайн меню в скрипте
+                    </p>
+                </div>
+            </div>
+            <div class="timeline-item reveal">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content glass-card">
+                    <div class="timeline-date" style="color: #ffaa00;">БЕТА ТЕСТ</div>
+                    <h4>Версия 1.0.0 (Beta)</h4>
+                    <p>Первый релиз в бета-режиме. Добавлены: аимбот, сайлент-аим, ESP, зима, эмоции, меню и бинды.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="install" class="install">
+        <div class="section-header reveal">
+            <h2>Как установить</h2>
+        </div>
+        <div class="steps-grid">
+            <div class="step glass-card reveal">
+                <div class="step-num">1</div>
+                <h3>Скачайте файл</h3>
+                <p>Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code></p>
+            </div>
+            <div class="step glass-card reveal">
+                <div class="step-num">2</div>
+                <h3>Откройте инжектор</h3>
+                <p>Запустите любой инжектор. Рекомендуем <a href="https://projectreal.gg/" target="_blank" class="btn-real-inline">Real</a>.</p>
+            </div>
+            <div class="step glass-card reveal">
+                <div class="step-num">3</div>
+                <h3>Запустите</h3>
+                <p>Вставьте наш код в инжектор и нажмите <b>Execute</b>. Нажмите <b>Insert</b> для меню.</p>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="footer-content reveal">
+            <div class="footer-logo">CastDLC</div>
+            <p>&copy; 2026 CastDLC. Все права защищены.</p>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
