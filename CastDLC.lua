@@ -1,5 +1,6 @@
 --[[
 	CastDLC — самостоятельный визуальный скрипт (Roblox)
+	Версия: 1.0.1
 	Погода и молнии, чамсы, ноуклип с полётом и T-позой, видимый аим и сайлент-аим,
 	зимний оверлей, эмоции, клик-варп с 3D-рамкой, Dynamic Island и Target HUD,
 	аура, искры, свечение, ESP игроков, атмосфера, цветокор,
@@ -205,6 +206,10 @@ local S = {
 	assistOnlyFire = true,
 	-- фрикам: тело далеко, камера летает (локальную прозрачность убрали)
 	invisFar = true,
+	-- лёгкий байпасс античита (отдельная функция, по умолчанию выключен)
+	bypass = false,
+	bypassReports = true,
+	bypassRestore = true,
 	snapHoldMs = 70,
 	snapContinuous = true,
 	walkEnabled = false,
@@ -888,6 +893,16 @@ local function ghostCreate(char)
 		return
 	end
 
+	-- плечевые моторы: Part0.CFrame * C0 — настоящая точка плеча.
+	-- Для R6 это край торса, вокруг него рука и должна поворачиваться.
+	local jointByPart = {}
+
+	for _, d in ipairs(collectDescendants(char)) do
+		if isMotor(d) and d.Part1 then
+			jointByPart[d.Part1] = d
+		end
+	end
+
 	local folder = Instance.new("Folder")
 	folder.Name = "GTC_TPoseGhost"
 
@@ -980,7 +995,12 @@ local function ghostCreate(char)
 			end)
 		end
 
-		local item = { real = src, clone = c, origTransparency = src.Transparency }
+		local item = {
+			real = src,
+			clone = c,
+			origTransparency = src.Transparency,
+			joint = jointByPart[src],
+		}
 		table.insert(g.parts, item)
 		table.insert(list, item)
 
@@ -1057,6 +1077,9 @@ local function partAtts(part)
 				elseif not n:find("elbow", 1, true)
 					and not n:find("wrist", 1, true)
 					and not n:find("hand", 1, true)
+					and not n:find("grip", 1, true)
+					and not n:find("tool", 1, true)
+					and d.Position.Y >= 0
 				then
 					fallback = d
 				end
@@ -1070,12 +1093,42 @@ local function partAtts(part)
 	return c
 end
 
-local function shoulderPoint(item)
+local function shoulderPoint(item, side, torso)
 	local src = item.real
+	local joint = item.joint
+
+	-- Настоящая точка плеча — это стык мотора (Part0.CFrame * C0).
+	-- Для R6 она лежит на краю торса, поэтому рука в T-позе примыкает к
+	-- телу без щели. Раньше здесь брался аттачмент, и у R6 это оказывался
+	-- RightGripAttachment на кисти: рука поворачивалась вокруг кисти и
+	-- висела двумя досками в стороне от торса.
+	if joint and joint.Part0 and joint.Part1 then
+		local ok, point = pcall(function()
+			return (joint.Part0.CFrame * joint.C0).Position
+		end)
+
+		if ok and point then
+			return point
+		end
+	end
+
 	local best = partAtts(src).__shoulder
 
 	if best then
 		return src.CFrame * best.CFrame.Position
+	end
+
+	-- Моторов нет (кастомный/скалированный R6): берём край торса на высоте
+	-- плеча. Так рука всё равно начинается от тела, а не висит в воздухе.
+	if torso and torso.Parent and src then
+		local thickness = math.min(src.Size.X, src.Size.Z)
+		local offset = CFrame.new(
+			(side or 1) * torso.Size.X / 2,
+			torso.Size.Y / 2 - thickness / 2,
+			0
+		)
+
+		return (torso.CFrame * offset).Position
 	end
 
 	return (src.CFrame * CFrame.new(0, src.Size.Y / 2, 0)).Position
@@ -1154,12 +1207,58 @@ local function poseRigidItem(item, pivot, armDir)
 		return
 	end
 
-	local R = rotationFromTo(-src.CFrame.UpVector, armDir)
+	-- Ось руки берём по геометрии: от верха части к низу. Так неважно,
+	-- куда смотрит local Y у конкретного рига (у R6 он может быть развёрнут).
+	local top = (src.CFrame * CFrame.new(0, src.Size.Y / 2, 0)).Position
+	local bottom = (src.CFrame * CFrame.new(0, -src.Size.Y / 2, 0)).Position
+	local axis = bottom - top
+
+	if axis.Magnitude < 0.001 then
+		axis = -src.CFrame.UpVector
+	end
+
+	local R = rotationFromTo(axis, armDir)
 	if not R then
 		return
 	end
 
 	clone.CFrame = CFrame.new(pivot) * R * CFrame.new(-pivot) * src.CFrame
+
+	if src.LocalTransparencyModifier ~= 1 then
+		src.LocalTransparencyModifier = 1
+	end
+	if src.Transparency ~= 1 then
+		src.Transparency = 1
+	end
+end
+
+-- R6: ставим руку жёстко от края торса и не смотрим на текущую анимацию.
+-- У R6 одна часть на руку, а моторы/аттачменты в разных играх стоят
+-- по-разному (иногда плечом оказывается кисть). Поэтому считаем позу
+-- целиком от торса: так рука всегда примыкает к телу.
+local function poseR6Item(item, side, torso)
+	local src = item.real
+	local clone = item.clone
+
+	if not (src and src.Parent and clone and clone.Parent and torso and torso.Parent) then
+		return
+	end
+
+	local tcf = torso.CFrame
+	local outward = tcf.RightVector * side
+	local back = -tcf.LookVector
+	local thickness = math.min(src.Size.X, src.Size.Z)
+
+	local pivot = tcf * CFrame.new(
+		side * torso.Size.X / 2,
+		torso.Size.Y / 2 - thickness / 2,
+		0
+	)
+
+	local center = pivot.Position + outward * (src.Size.Y / 2)
+	local rot = CFrame.fromMatrix(Vector3.zero, outward:Cross(back), outward, back)
+
+	clone.CFrame = CFrame.new(center) * rot
 
 	if src.LocalTransparencyModifier ~= 1 then
 		src.LocalTransparencyModifier = 1
@@ -1180,7 +1279,13 @@ local function poseSideList(list, right, up, angle, side)
 		return
 	end
 
-	local pivot = shoulderPoint(first)
+	-- R6 — отдельный жёсткий путь, без моторов и аттачментов
+	if S.rig == "R6" then
+		poseR6Item(first, side, ghost and ghost.torso)
+		return
+	end
+
+	local pivot = shoulderPoint(first, side, ghost and ghost.torso)
 
 	if pivot.X ~= pivot.X or pivot.Y ~= pivot.Y or pivot.Z ~= pivot.Z then
 		return
@@ -1522,10 +1627,21 @@ local function setTPose(on)
 		if char then
 			retryAt = 0
 
-			-- Моторы (Motor6D) намеренно не трогаем вообще: запись в C0/Transform
-			-- двигает физическую сборку персонажа, и в некоторых играх его
-			-- начинает крутить. Всегда работаем только копиями рук.
-			if S.tposeGhost then
+			local rig = detectRig(char)
+			S.rig = rig
+
+			-- R6: крутим НАСТОЯЩИЕ руки через моторы. Тогда остаются
+			-- одежда, текстуры и нормальная форма рук — никаких копий.
+			-- Копии оставляем для остальных ригов, где моторы могут быть
+			-- нестандартными (Brookhaven и подобные).
+			if rig == "R6" then
+				ghostDestroy()
+				collectArms(char)
+
+				if not arms then
+					pcall(ghostCreate, char)
+				end
+			elseif S.tposeGhost then
 				pcall(ghostCreate, char)
 			end
 
@@ -1566,7 +1682,20 @@ local function updateTPose()
 	if now >= retryAt then
 		retryAt = now + 1
 
-		if not S.tposeGhost then
+		local rig = detectRig(char)
+		S.rig = rig
+
+		if rig == "R6" then
+			ghostDestroy()
+
+			if not armsValid(char) then
+				collectArms(char)
+			end
+
+			if not arms then
+				pcall(ghostCreate, char)
+			end
+		elseif not S.tposeGhost then
 			ghostDestroy()
 		elseif not ghost or ghost.char ~= char or not ghost.folder.Parent then
 			pcall(ghostCreate, char)
@@ -8336,6 +8465,342 @@ return {
 }
 end)()
 
+-- ===================== ЛЁГКИЙ БАЙПАСС АНТИЧИТА =====================
+--
+-- Честно ограниченный клиентский байпасс. Он не отменяет серверные
+-- телепорты и кики, не подменяет физику и не трогает данные игры.
+--
+-- Что делает:
+--   1) глушит исходящие FireServer / InvokeServer на ремоуты, в имени или
+--      пути которых есть anticheat / detect / flag / report / ban / kick / ...;
+--   2) блокирует локальный Player:Kick (серверный кик всё равно придёт);
+--   3) во фрикаме возвращает тело к камере, если античит его увёл.
+--
+-- Всё выключается тумблерами. Байпасс ставит __namecall-хук, поэтому
+-- namecallinstance может его заметить — это осознанный компромисс.
+
+local BYPASS = (function()
+
+local state = {
+	enabled = false,
+	reports = S.bypassReports ~= false,
+	restore = S.bypassRestore ~= false,
+	blocked = 0,
+	kicks = 0,
+	restored = 0,
+	why = "",
+}
+
+local statusLabel = nil
+local oldNamecall = nil
+local hooked = false
+local inHook = false
+local lastStatus = 0
+
+-- слова, по которым узнаём античит-ремоуты
+local KEYS = {
+	"anticheat",
+	"anti-cheat",
+	"anticheats",
+	"detect",
+	"detection",
+	"flag",
+	"report",
+	"violation",
+	"cheat",
+	"exploit",
+	"ban",
+	"kick",
+	"suspicious",
+	"hack",
+}
+
+-- кэш вердиктов по инстансу, чтобы не собирать путь на каждый вызов
+local verdict = setmetatable({}, { __mode = "k" })
+
+local function setStatus(text, color)
+	if statusLabel then
+		statusLabel.Text = text
+		statusLabel.TextColor3 = color or ACCENT
+	end
+end
+
+local function remotePath(obj)
+	local names = {}
+	local node = obj
+
+	for _ = 1, 4 do
+		if not node then
+			break
+		end
+
+		local name = node.Name
+
+		if type(name) ~= "string" then
+			break
+		end
+
+		table.insert(names, 1, name)
+		node = node.Parent
+	end
+
+	return table.concat(names, "/"):lower()
+end
+
+local function isAnticheatRemote(obj)
+	local cached = verdict[obj]
+
+	if cached ~= nil then
+		return cached
+	end
+
+	local path = remotePath(obj)
+	local hit = false
+
+	for _, key in ipairs(KEYS) do
+		if path:find(key, 1, true) then
+			hit = true
+			break
+		end
+	end
+
+	verdict[obj] = hit
+	return hit
+end
+
+local function shouldBlock(self, method)
+	-- локальный Player:Kick — единственное, что можно заблокировать
+	if method == "Kick" and state.reports then
+		if typeof(self) == "Instance" and self:IsA("Player") then
+			state.kicks = state.kicks + 1
+			return true
+		end
+
+		return false
+	end
+
+	-- репорты/флаги на античит-ремоуты
+	if state.reports then
+		if typeof(self) == "Instance"
+			and (self:IsA("RemoteEvent") or self:IsA("RemoteFunction"))
+			and isAnticheatRemote(self)
+		then
+			state.blocked = state.blocked + 1
+			return true
+		end
+	end
+
+	return false
+end
+
+-- Хук висит на каждом namecall, поэтому сначала быстрый отсев: нас
+-- интересуют только FireServer / InvokeServer / Kick. Всё остальное
+-- сразу уходит в оригинал без единого лишнего вызова.
+--
+-- inHook защищает от рекурсии: внутри проверки мы сами делаем namecall
+-- (self:IsA, node.Parent), и без флага хук зациклился бы на себе.
+local function hookNamecall(self, ...)
+	if not state.enabled or inHook then
+		return oldNamecall(self, ...)
+	end
+
+	if type(getnamecallmethod) ~= "function" then
+		return oldNamecall(self, ...)
+	end
+
+	local method = getnamecallmethod()
+
+	if method ~= "FireServer" and method ~= "InvokeServer" and method ~= "Kick" then
+		return oldNamecall(self, ...)
+	end
+
+	-- вызовы из нашего же скрипта не трогаем
+	if type(checkcaller) == "function" then
+		local ok, oursCall = pcall(checkcaller)
+
+		if ok and oursCall then
+			return oldNamecall(self, ...)
+		end
+	end
+
+	inHook = true
+	local okCheck, blocked = pcall(shouldBlock, self, method)
+	inHook = false
+
+	if okCheck and blocked then
+		return nil
+	end
+
+	return oldNamecall(self, ...)
+end
+
+local function install()
+	if hooked then
+		return true
+	end
+
+	local previous = nil
+
+	if type(hookmetamethod) == "function" then
+		local ok, prev = pcall(function()
+			return hookmetamethod(game, "__namecall", hookNamecall)
+		end)
+
+		if ok and type(prev) == "function" then
+			previous = prev
+		end
+	end
+
+	-- запасной путь: правим метатабель игры вручную
+	if not previous and type(getrawmetatable) == "function" then
+		local okMt, mt = pcall(getrawmetatable, game)
+
+		if okMt and type(mt) == "table" then
+			local prev = rawget(mt, "__namecall")
+
+			if type(prev) == "function" then
+				local okSet = pcall(function()
+					if type(setreadonly) == "function" then
+						setreadonly(mt, false)
+					end
+
+					mt.__namecall = hookNamecall
+
+					if type(setreadonly) == "function" then
+						setreadonly(mt, true)
+					end
+				end)
+
+				if okSet then
+					previous = prev
+				end
+			end
+		end
+	end
+
+	if not previous then
+		state.why = "хук не поставился"
+		return false
+	end
+
+	oldNamecall = previous
+	hooked = true
+	state.why = ""
+	return true
+end
+
+local function statusText()
+	if not state.enabled then
+		return "БАЙПАСС: выключен", DIM
+	end
+
+	if not hooked then
+		return "БАЙПАСС: " .. (state.why ~= "" and state.why or "нет хука"), DANGER
+	end
+
+	return "БАЙПАСС: включён · репортов " .. state.blocked
+		.. " · киков " .. state.kicks
+		.. " · возвратов " .. state.restored, ACCENT
+end
+
+local function refreshStatus()
+	local now = os.clock()
+
+	if now - lastStatus < 0.35 then
+		return
+	end
+
+	lastStatus = now
+	local text, color = statusText()
+	setStatus(text, color)
+end
+
+local function setEnabled(on)
+	on = on and true or false
+	state.enabled = on
+	state.reports = S.bypassReports ~= false
+	state.restore = S.bypassRestore ~= false
+	S.bypass = on
+
+	if on then
+		install()
+	end
+
+	refreshStatus()
+	return state.enabled
+end
+
+-- Во фрикаме тело должно висеть далеко и не реагировать на чужие телепорты.
+-- Если античит сдёрнул его с места — возвращаем и снова ставим на якорь.
+local function restoreStep()
+	if not state.enabled or not state.restore then
+		return
+	end
+
+	if not INVIS.enabled() then
+		return
+	end
+
+	local now = os.clock()
+
+	if now < (INVIS.state.burstUntil or 0) then
+		return
+	end
+
+	-- пока игрок стреляет, тело специально висит у камеры — не трогаем
+	if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+		return
+	end
+
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+
+	if not root then
+		return
+	end
+
+	local pos = INVIS.state.pos
+	if not pos then
+		return
+	end
+
+	local want = pos + Vector3.new(0, INVIS.state.height or 400, 0)
+	local offset = root.Position - want
+
+	if offset.Magnitude > 40 then
+		root.CFrame = CFrame.new(want) * CFrame.Angles(0, INVIS.state.yaw or 0, 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		state.restored = state.restored + 1
+	end
+
+	if not root.Anchored then
+		root.Anchored = true
+	end
+end
+
+RunService.Heartbeat:Connect(function()
+	pcall(restoreStep)
+	pcall(refreshStatus)
+end)
+
+return {
+	state = state,
+	enabled = function()
+		return state.enabled
+	end,
+	setEnabled = setEnabled,
+	refresh = function()
+		lastStatus = 0
+		refreshStatus()
+	end,
+	bindStatus = function(label)
+		statusLabel = label
+		lastStatus = 0
+	end,
+}
+end)()
+
 -- ===================== СКИН-ЧЕНДЖЕР =====================
 --
 -- Визуальная смена вида: берём HumanoidDescription любого игрока по нику/ID
@@ -9257,169 +9722,7 @@ addNote("Фрикам: тело уезжает далеко и висит там
 addNote("На ЛКМ тело мгновенно телепортируется под камеру, стреляет и уезжает обратно. Если пули не попадают — подними «Возврат, мс» до 250–300 и «Тело ниже камеры» до 5–6: серверу нужно время увидеть новую позицию.")
 addNote("«ЗАСПАВНИТЬСЯ У КАМЕРЫ» — выйти из фрикама и встать туда, куда смотришь. Другие игроки всё равно видят твою модель: полного инвиза клиентским скриптом нет.")
 
-addSection("СКИН / АНИМАЦИИ", "PLAYER")
-
-addTextBox("Ник игрока или ID…", function()
-	return S.skinName
-end, function(value)
-	S.skinName = value
-end)
-
-addPresetRow({
-	{ text = "ПРИМЕНИТЬ СКИН", onClick = function()
-		SKINS.applyName(S.skinName)
-	end },
-	{ text = "СБРОСИТЬ", onClick = function()
-		SKINS.reset()
-	end },
-})
-
-local skinStatus = addStatus()
-SKINS.bindStatus(skinStatus)
-
-addPresetRow({
-	{ text = "СКИН У БЛИЖАЙШЕГО", onClick = function()
-		SKINS.applyNearest()
-	end },
-	{ text = "СКИН В ПРИЦЕЛЕ", onClick = function()
-		SKINS.applyAimed()
-	end },
-})
-
-addNote("СПИСОК ИГРОКОВ СЕРВЕРА — ниже. Нажми на любую строку, и твой персонаж возьмёт вид этого игрока. Ник для поля выше можно взять из списка игроков (Tab / лидерборд), а числовой ID — из профиля: roblox.com/users/123456789/profile (цифры из адреса).")
-
-local skinList = addList()
-local skinListOrder = 0
-
-local function refreshSkinList()
-	for _, child in ipairs(skinList:GetChildren()) do
-		if child:IsA("TextButton") or child:IsA("TextLabel") then
-			child:Destroy()
-		end
-	end
-
-	skinListOrder = 0
-
-	local list = Players:GetPlayers()
-
-	table.sort(list, function(a, b)
-		if a == player then
-			return true
-		elseif b == player then
-			return false
-		end
-
-		return a.Name:lower() < b.Name:lower()
-	end)
-
-	local shown = 0
-
-	for _, p in ipairs(list) do
-		if p ~= player and shown < 14 then
-			shown = shown + 1
-			skinListOrder = skinListOrder + 1
-
-			local row = Instance.new("TextButton")
-			row.Size = UDim2.new(1, -4, 0, 30)
-			row.BackgroundColor3 = ROW_BG
-			row.BackgroundTransparency = 0.34
-			row.AutoButtonColor = false
-			row.BorderSizePixel = 0
-			row.Text = ""
-			row.LayoutOrder = skinListOrder
-			row.Parent = skinList
-
-			local corner = Instance.new("UICorner")
-			corner.CornerRadius = UDim.new(0, 8)
-			corner.Parent = row
-
-			local stroke = Instance.new("UIStroke")
-			stroke.Color = Color3.fromRGB(255, 255, 255)
-			stroke.Transparency = 0.9
-			stroke.Thickness = 1
-			stroke.Parent = row
-
-			local nameLabel = Instance.new("TextLabel")
-			nameLabel.Size = UDim2.new(1, -96, 1, 0)
-			nameLabel.Position = UDim2.fromOffset(10, 0)
-			nameLabel.BackgroundTransparency = 1
-			nameLabel.Font = Enum.Font.GothamMedium
-			nameLabel.TextSize = 12
-			nameLabel.TextColor3 = TEXT
-			nameLabel.TextXAlignment = Enum.TextXAlignment.Left
-			nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-			nameLabel.Text = tostring(p.DisplayName or p.Name) .. "  @" .. p.Name
-			nameLabel.Parent = row
-
-			local take = Instance.new("TextLabel")
-			take.AnchorPoint = Vector2.new(1, 0.5)
-			take.Position = UDim2.new(1, -10, 0.5, 0)
-			take.Size = UDim2.fromOffset(80, 20)
-			take.BackgroundTransparency = 1
-			take.Font = Enum.Font.GothamBold
-			take.TextSize = 11
-			take.TextColor3 = ACCENT_SOFT
-			take.Text = "ВЗЯТЬ"
-			take.TextXAlignment = Enum.TextXAlignment.Right
-			take.Parent = row
-
-			row.MouseEnter:Connect(function()
-				TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = 0.15 }):Play()
-			end)
-
-			row.MouseLeave:Connect(function()
-				TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = 0.34 }):Play()
-			end)
-
-			row.MouseButton1Click:Connect(function()
-				SKINS.applyPlayer(p)
-			end)
-		end
-	end
-
-	if shown == 0 then
-		local empty = Instance.new("TextLabel")
-		empty.Size = UDim2.new(1, -4, 0, 24)
-		empty.BackgroundTransparency = 1
-		empty.Font = Enum.Font.Gotham
-		empty.TextSize = 11
-		empty.TextColor3 = DIM
-		empty.TextXAlignment = Enum.TextXAlignment.Left
-		empty.Text = "  в сервере пока никого нет"
-		empty.LayoutOrder = 1
-		empty.Parent = skinList
-	end
-end
-
-refreshSkinList()
-
-Players.PlayerAdded:Connect(function()
-	task.wait(0.4)
-
-	if player.Parent then
-		pcall(refreshSkinList)
-	end
-end)
-
-Players.PlayerRemoving:Connect(function()
-	task.wait(0.2)
-
-	if player.Parent then
-		pcall(refreshSkinList)
-	end
-end)
-
-task.spawn(function()
-	while true do
-		task.wait(3)
-
-		if not player.Parent then
-			return
-		end
-
-		pcall(refreshSkinList)
-	end
-end)
+addSection("АНИМАЦИИ", "PLAYER")
 
 addToggle("Ложная анимация (что видят другие)", function()
 	return ANIM.state.fake
@@ -9457,30 +9760,8 @@ addPresetRow({
 local animStatus = addStatus()
 ANIM.bindStatus(animStatus)
 
-addNote("СКИН: проще всего — нажать строку игрока в списке выше. Если игрока нет в сервере, впиши ник (например Roblox) или ID и нажми «ПРИМЕНИТЬ СКИН». «Сбросить» вернёт исходный вид.")
-addNote("Скин меняется только у тебя на экране: другие игроки видят твой обычный вид. Если игра запрещает ApplyDescription, статус напишет «игра не дала применить».")
 addNote("ЛОЖНАЯ АНИМАЦИЯ — это только вид: позиция и хитбокс настоящие для всех. Модель проигрывает выбранную анимацию, но двигается по-настоящему. Выбери «СТОЙКА», «БЕГ» или «ХОДЬБА» — что увидят другие.")
 addNote("В играх, где анимациями управляет серверный скрипт, подмена может не сработать. Свой ID ходьбы можно вписать в поле ниже. Стандартная ходьба R15: 507777826, R6: 180426354.")
-
-addSection("ДЕСИНК", "PLAYER")
-
-addToggle("ДЕСИНК (другие видят тебя на месте)", function()
-	return DESYNC.enabled()
-end, function(v)
-	DESYNC.setEnabled(v)
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end)
-
-local desyncStatus = addStatus()
-DESYNC.bindStatus(desyncStatus)
-
-addNote("Это настоящий desync, а не подмена анимации: сервер получает твою реальную позицию и видит, что ты двигаешься, а другие клиенты перестают получать обновления и видят тебя там, где ты был. Для врагов ты стоишь, для сервера — идёшь.")
-addNote("ВАЖНО: на своём экране ты не увидишь ничего — эффект виден только другим игрокам. Проверяй вторым аккаунтом с другого устройства или попроси друга посмотреть. Если статус «ВКЛ · шагов N», а другой игрок всё равно видит твоё движение — трюк закрыт в этой игре/экзекьюторе, клиентски это не обойти.")
-addNote("Работает через скрытое свойство NetworkIsSleeping у HumanoidRootPart (sethiddenproperty / set_hidden_property). В лобби и меню лучше не держать: позиция может дёргаться.")
-addNote("Если нужно, чтобы другие видели не «замороженную» модель, а конкретную анимацию (стойку/бег) — используй «Ложную анимацию» выше. Это разные вещи.")
 
 addSection("АИМ", "RAGE")
 
@@ -10113,22 +10394,6 @@ BINDS.handlers.fakeanim = function()
 	end
 end
 
-BINDS.handlers.desync = function()
-	DESYNC.setEnabled(not DESYNC.enabled())
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end
-
-BINDS.handlers.skin = function()
-	SKINS.applyName(S.skinName)
-end
-
-BINDS.handlers.skinreset = function()
-	SKINS.reset()
-end
-
 BINDS.handlers.animwalk = function()
 	ANIM.applyWalk(S.animWalkId)
 end
@@ -10147,10 +10412,7 @@ addBindRow("Фрикам", "freecam")
 addBindRow("Клик-варп: вкл/выкл", "clickwarp")
 addBindRow("Фрикам (тело далеко)", "invis")
 addBindRow("Фрикам: заспавниться у камеры", "spawnhere")
-addBindRow("ДЕСИНК (другие видят на месте)", "desync")
 addBindRow("Ложная анимация (вид)", "fakeanim")
-addBindRow("Скин: применить по нику", "skin")
-addBindRow("Скин: сбросить", "skinreset")
 addBindRow("Анимация ходьбы: применить", "animwalk")
 addBindRow("Анимации: сбросить", "animreset")
 
@@ -10217,6 +10479,41 @@ end)
 
 addNote("Скорость и прыжок — как функции: пока тумблер выключен, скрипт их вообще не трогает, и в игре остаются родные значения. Включил — работает слайдер, выключил — вернулось как было. В ноуклипе и фрикаме скорость всё равно 0.")
 addNote("Анти-АФК шлёт клик по Idle-таймауту.")
+
+addSection("БАЙПАСС", "MISC")
+
+addToggle("Лёгкий байпасс античита", function()
+	return BYPASS.enabled()
+end, function(v)
+	BYPASS.setEnabled(v)
+
+	for _, f in ipairs(refreshers) do
+		pcall(f)
+	end
+end)
+
+addToggle("Глушить репорты и локальный Kick", function()
+	return S.bypassReports
+end, function(v)
+	S.bypassReports = v
+	BYPASS.state.reports = v
+	BYPASS.refresh()
+end)
+
+addToggle("Возвращать тело после телепорта (фрикам)", function()
+	return S.bypassRestore
+end, function(v)
+	S.bypassRestore = v
+	BYPASS.state.restore = v
+	BYPASS.refresh()
+end)
+
+local bypassStatus = addStatus()
+BYPASS.bindStatus(bypassStatus)
+
+addNote("Байпасс клиентский и намеренно «лёгкий»: он глушит исходящие вызовы на ремоуты, в имени или пути которых есть anticheat / detect / flag / report / ban / kick / exploit, и не даёт локально кикнуть тебя через Player:Kick.")
+addNote("Серверные телепорты и кики он не отменяет — из клиента это невозможно. Тумблер возврата держит тело у камеры во фрикаме, если античит его сдёрнул.")
+addNote("Байпасс ставит __namecall-хук, поэтому namecallinstance может его заметить. Если важнее стелс — держи байпасс выключенным.")
 
 addSection("КЛИК-ВАРП", "MISC")
 
@@ -10294,6 +10591,9 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	S.silentHooks = true
 	S.silentStealth = true
 	S.silentAssist = false
+	S.bypass = false
+	S.bypassReports = true
+	S.bypassRestore = true
 	S.assistFov = 40
 	S.assistOnlyFire = true
 	S.invisFar = true
@@ -10346,6 +10646,7 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	AIM.setEnabled(false)
 	AIM.setSilent(false)
 	INVIS.setEnabled(false)
+	BYPASS.setEnabled(false)
 	AIM.syncSettings()
 	WINTER.setEnabled(false)
 	ATMOS.setSnow(false)
