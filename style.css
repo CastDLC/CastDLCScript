@@ -8,16 +8,16 @@
 body {
     background-color: #050508; color: #ffffff; line-height: 1.6;
     overflow-x: hidden; position: relative;
-    transition: background-color 0.4s ease, color 0.4s ease; /* Плавный переход темы */
+    transition: background-color 0.4s ease, color 0.4s ease;
 }
 
-/* Частицы на фоне */
+/* Частицы */
 #particles, #particles-dl {
     position: fixed; top: 0; left: 0; width: 100%; height: 100%;
     z-index: -1; pointer-events: none;
 }
 
-/* Атмосферные градиенты */
+/* Градиенты */
 .bg-glow { position: absolute; border-radius: 50%; filter: blur(120px); z-index: -2; opacity: 0.3; pointer-events: none; }
 .glow-1 { top: -10%; left: -10%; width: 600px; height: 600px; background: #7a4dff; animation: float 10s infinite alternate; }
 .glow-2 { top: 40%; right: -10%; width: 500px; height: 500px; background: #4da6ff; opacity: 0.2; animation: float 12s infinite alternate-reverse; }
@@ -131,40 +131,35 @@ body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
 .btn-download-main:hover { transform: scale(1.1) translateY(-5px); box-shadow: 0 0 50px rgba(163, 122, 255, 0.6); background: #f0f0ff; }
 .download-hint { color: #a0a0a5; font-size: 14px; font-weight: 600; }
 
-/* Демо-меню */
+/* Демо-меню (Эффект лупы) */
 .demo-section { padding: 100px 50px; max-width: 900px; margin: 0 auto; }
 .demo-container { display: flex; justify-content: center; }
-.demo-menu { width: 100%; max-width: 600px; background: rgba(10, 10, 15, 0.9); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; overflow: hidden; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transition: background 0.4s ease, border-color 0.4s ease; }
-.demo-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid rgba(255, 255, 255, 0.05); transition: background 0.4s ease, border-color 0.4s ease; }
-.demo-logo { font-weight: 800; font-size: 18px; color: #fff; transition: color 0.4s ease; }
-.demo-close { color: #888; cursor: pointer; transition: color 0.2s; }
-.demo-close:hover { color: #ff5f7a; }
-.demo-tabs { display: flex; gap: 10px; padding: 16px 24px 0; }
-.demo-tab { padding: 8px 16px; font-size: 14px; font-weight: 600; color: #888; cursor: pointer; border-radius: 8px; transition: all 0.2s; }
-.demo-tab:hover { background: rgba(255, 255, 255, 0.05); }
-.demo-tab.active { background: rgba(163, 122, 255, 0.15); color: #a37aff; }
-.demo-content { padding: 24px; }
-.demo-page { display: none; }
-.demo-page.active { display: block; animation: fadeIn 0.3s; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
-.demo-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: rgba(255, 255, 255, 0.02); border: 1px solid rgba(255, 255, 255, 0.03); border-radius: 12px; margin-bottom: 12px; font-size: 14px; color: #ccc; transition: background 0.4s ease, border-color 0.4s ease, color 0.4s ease; }
-.demo-row:hover { background: rgba(255, 255, 255, 0.04); }
-.demo-toggle { width: 44px; height: 24px; background: #222; border-radius: 20px; position: relative; cursor: pointer; transition: background 0.3s; }
-.demo-toggle.on { background: #a37aff; }
-.demo-knob { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: transform 0.3s; }
-.demo-toggle.on .demo-knob { transform: translateX(20px); }
-.demo-slider { width: 100%; margin-bottom: 16px; -webkit-appearance: none; height: 4px; background: #333; border-radius: 2px; outline: none; transition: background 0.4s ease; }
-.demo-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: #a37aff; border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px rgba(163, 122, 255, 0.5); }
-.demo-btn { background: #a37aff; color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: transform 0.2s; }
-.demo-btn:hover { transform: scale(1.05); }
+
+.zoom-container {
+    width: 100%;
+    max-width: 800px;
+    height: 450px;
+    overflow: hidden;
+    border-radius: 12px;
+    border: 1px solid #222;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+    position: relative;
+    cursor: crosshair;
+}
+
+.zoom-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top left;
+    transition: transform 0.1s ease-out;
+    transform-origin: center center;
+}
 
 /* =========================================
    БЕЛАЯ ТЕМА (light-theme)
    ========================================= */
-body.light-theme {
-    background-color: #f8f9fa;
-    color: #1a1a1a;
-}
+body.light-theme { background-color: #f8f9fa; color: #1a1a1a; }
 body.light-theme .navbar { background: rgba(255, 255, 255, 0.8); border-bottom: 1px solid rgba(0, 0, 0, 0.05); }
 body.light-theme .logo, body.light-theme .hero-content h1 { color: #1a1a1a; background: none; -webkit-text-fill-color: initial; }
 body.light-theme .nav-links a { color: #555; }
@@ -181,4 +176,19 @@ body.light-theme .step code { background: #f4f4f6; color: #1a1a1a; }
 body.light-theme .timeline::before { background: #ddd; }
 body.light-theme footer { background: #fff; border-top: 1px solid rgba(0, 0, 0, 0.05); color: #888; }
 body.light-theme .footer-logo { color: #1a1a1a; }
-body.light-theme .bg-text { color: rgba(0
+body.light-theme .bg-text { color: rgba(0, 0, 0, 0.03); }
+body.light-theme .bottom-gradient { background: linear-gradient(to top, #ffffff 0%, transparent 100%); }
+
+/* Адаптив */
+@media (max-width: 768px) {
+    .navbar { padding: 20px; }
+    .nav-links { display: none; }
+    .hero-content h1 { font-size: 48px; }
+    .glass-grid { grid-template-columns: 1fr; }
+    .glass-card.large { grid-column: span 1; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .features, .changelog, .install { padding: 60px 20px; }
+    .bg-text { font-size: 30vw; }
+    .btn-download-main { padding: 18px 40px; font-size: 18px; }
+    .zoom-container { height: 300px; }
+}
