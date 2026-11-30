@@ -1,6 +1,6 @@
 document.body.classList.add('js-enabled');
 
-// Плавная прокрутка
+// 1. Плавная прокрутка
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
         e.preventDefault();
@@ -11,7 +11,7 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     });
 });
 
-// Анимации появления (Reveal)
+// 2. Анимации появления (Reveal)
 const revealElements = document.querySelectorAll('.reveal');
 const revealObserver = new IntersectionObserver((entries, observer) => {
     entries.forEach(entry => {
@@ -21,22 +21,10 @@ const revealObserver = new IntersectionObserver((entries, observer) => {
         }
     });
 }, { threshold: 0.15, rootMargin: "0px 0px -50px 0px" });
+
 revealElements.forEach(el => revealObserver.observe(el));
 
-// Логика демо-меню
-const tabs = document.querySelectorAll('.demo-tab');
-const pages = document.querySelectorAll('.demo-page');
-
-tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => {
-        tabs.forEach(t => t.classList.remove('active'));
-        pages.forEach(p => p.classList.remove('active'));
-        tab.classList.add('active');
-        pages[index].classList.add('active');
-    });
-});
-
-// Живой фон (Частицы)
+// 3. Живой фон (Частицы)
 function initParticles(canvasId) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -92,3 +80,44 @@ function initParticles(canvasId) {
 
 if (document.getElementById('particles')) initParticles('particles');
 if (document.getElementById('particles-dl')) initParticles('particles-dl');
+
+// 4. Переключатель темы (Темная / Белая)
+function toggleTheme() {
+    document.body.classList.toggle('light-theme');
+    const btn = document.getElementById('theme-toggle');
+    if (document.body.classList.contains('light-theme')) {
+        btn.innerHTML = "☀️ Тема";
+        localStorage.setItem('theme', 'light');
+    } else {
+        btn.innerHTML = "🌙 Тема";
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+if (localStorage.getItem('theme') === 'light') {
+    document.body.classList.add('light-theme');
+    document.addEventListener("DOMContentLoaded", () => {
+        const btn = document.getElementById('theme-toggle');
+        if(btn) btn.innerHTML = "☀️ Тема";
+    });
+}
+
+// 5. ЭФФЕКТ ЛУПЫ ДЛЯ ДЕМО-МЕНЮ
+const zoomContainer = document.getElementById('zoom-container');
+const zoomImage = document.getElementById('zoom-image');
+
+if (zoomContainer && zoomImage) {
+    zoomContainer.addEventListener('mousemove', (e) => {
+        const rect = zoomContainer.getBoundingClientRect();
+        // Вычисляем позицию мыши (от 0 до 1)
+        const x = (e.clientX - rect.left) / rect.width;
+        const y = (e.clientY - rect.top) / rect.height;
+
+        // Применяем зум (в 2 раза) и сдвигаем картинку
+        zoomImage.style.transform = `scale(2) translate(${(0.5 - x) * 100}%, ${(0.5 - y) * 100}%)`;
+    });
+
+    zoomContainer.addEventListener('mouseleave', () => {
+        zoomImage.style.transform = 'scale(1) translate(0, 0)';
+    });
+}
