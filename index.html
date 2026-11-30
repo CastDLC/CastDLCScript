@@ -19,9 +19,7 @@
             <li><a href="#demo">Демо-меню</a></li>
             <li><a href="#changelog">Обновления</a></li>
             <li><a href="#install">Установка</a></li>
-            <!-- Кнопка переключения темы -->
             <li><a href="javascript:void(0)" onclick="toggleTheme()" id="theme-toggle" class="nav-links a">🌙 Тема</a></li>
-            <!-- Кнопка Discord -->
             <li><a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord-nav">Discord</a></li>
             <li><a href="download.html" class="btn-nav">Скачать</a></li>
         </ul>
@@ -29,7 +27,8 @@
 
     <header class="hero reveal">
         <div class="hero-content">
-            <div class="badge" style="background: rgba(255, 170, 0, 0.1); color: #ffaa00; border-color: rgba(255, 170, 0, 0.2);">Beta Test · v1.0.1</div>
+            <!-- ОБНОВЛЕНА ВЕРСИЯ -->
+            <div class="badge" style="background: rgba(255, 170, 0, 0.1); color: #ffaa00; border-color: rgba(255, 170, 0, 0.2);">Beta Test · v1.0.2</div>
             <h1>Не просто скрипт.<br>Это твой арсенал.</h1>
             <p>Аимбот, Сайлент Аим, ESP, Зимний оверлей, Эмоции и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
             <div class="buttons">
@@ -72,83 +71,16 @@
         </div>
     </section>
 
-    <!-- ДЕМО-МЕНЮ -->
+    <!-- ДЕМО-МЕНЮ С ЭФФЕКТОМ ЛУПЫ -->
     <section id="demo" class="demo-section">
         <div class="section-header reveal">
             <h2>Попробуй в деле</h2>
-            <p>Интерактивная демонстрация интерфейса CastDLC.</p>
+            <p>Наведи мышку на меню, чтобы рассмотреть детали.</p>
         </div>
         
         <div class="demo-container reveal">
-            <div class="demo-menu glass-card">
-                <div class="demo-header">
-                    <span class="demo-logo">CastDLC</span>
-                    <span class="demo-close">✕</span>
-                </div>
-                
-                <div class="demo-tabs">
-                    <div class="demo-tab active">Аимбот</div>
-                    <div class="demo-tab">Визуал</div>
-                    <div class="demo-tab">Разное</div>
-                </div>
-
-                <div class="demo-content">
-                    <div class="demo-page active">
-                        <div class="demo-row">
-                            <span>Включить аим</span>
-                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
-                        </div>
-                        <div class="demo-row">
-                            <span>Плавность (Smooth)</span>
-                            <span class="demo-val">14</span>
-                        </div>
-                        <input type="range" class="demo-slider" min="1" max="100" value="14" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value">
-                        
-                        <div class="demo-row">
-                            <span>Сайлент Аим</span>
-                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
-                        </div>
-                        <div class="demo-row">
-                            <span>FOV</span>
-                            <span class="demo-val">90°</span>
-                        </div>
-                        <input type="range" class="demo-slider" min="10" max="180" value="90" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value + '°'">
-                    </div>
-                    
-                    <div class="demo-page">
-                        <div class="demo-row">
-                            <span>ESP Игроков</span>
-                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
-                        </div>
-                        <div class="demo-row">
-                            <span>Зимний оверлей</span>
-                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
-                        </div>
-                        <div class="demo-row">
-                            <span>Аура</span>
-                            <div class="demo-toggle" onclick="this.classList.toggle('on')"><div class="demo-knob"></div></div>
-                        </div>
-                    </div>
-                    
-                    <div class="demo-page">
-                        <div class="demo-row">
-                            <span>Скорость ходьбы</span>
-                            <span class="demo-val">16</span>
-                        </div>
-                        <input type="range" class="demo-slider" min="16" max="100" value="16" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value">
-                        
-                        <div class="demo-row">
-                            <span>Прыжок</span>
-                            <span class="demo-val">50</span>
-                        </div>
-                        <input type="range" class="demo-slider" min="50" max="200" value="50" oninput="this.previousElementSibling.querySelector('.demo-val').textContent = this.value">
-                        
-                        <div class="demo-row">
-                            <span>Эмоция "Dab"</span>
-                            <button class="demo-btn">Выполнить</button>
-                        </div>
-                    </div>
-                </div>
+            <div class="zoom-container" id="zoom-container">
+                <img src="menu-demo.png" alt="CastDLC Menu" class="zoom-image" id="zoom-image">
             </div>
         </div>
     </section>
@@ -158,10 +90,27 @@
             <h2>История версий</h2>
         </div>
         <div class="timeline">
+            
+            <!-- НОВЫЙ ПАТЧ 1.0.2 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #a37aff;">ПАТЧ 1.0.1</div>
+                    <div class="timeline-date" style="color: #a37aff;">ПАТЧ 1.0.2</div>
+                    <h4>Версия 1.0.2 (Beta)</h4>
+                    <p>
+                        • Обновлён инвиз<br>
+                        • Обновлена функция в ноуклипе<br>
+                        • Добавлен небольшой байпасс античита (функцией)<br>
+                        • Удалены лишние вкладки и функции
+                    </p>
+                </div>
+            </div>
+
+            <!-- СТАРЫЙ ПАТЧ 1.0.1 -->
+            <div class="timeline-item reveal">
+                <div class="timeline-dot"></div>
+                <div class="timeline-content glass-card">
+                    <div class="timeline-date" style="color: #888;">ПАТЧ 1.0.1</div>
                     <h4>Версия 1.0.1 (Beta)</h4>
                     <p>
                         • Исправлен Click Warp (теперь работает стабильно)<br>
@@ -172,10 +121,12 @@
                     </p>
                 </div>
             </div>
+
+            <!-- СТАРАЯ ВЕРСИЯ 1.0.0 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #ffaa00;">БЕТА ТЕСТ</div>
+                    <div class="timeline-date" style="color: #555;">БЕТА ТЕСТ</div>
                     <h4>Версия 1.0.0 (Beta)</h4>
                     <p>Первый релиз в бета-режиме. Добавлены: аимбот, сайлент-аим, ESP, зима, эмоции, меню и бинды.</p>
                 </div>
