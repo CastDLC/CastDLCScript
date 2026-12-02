@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CastDLC | Beta Test</title>
+    <title>CastDLC | Pre-release</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
@@ -16,7 +16,7 @@
         <div class="logo">CastDLC</div>
         <ul class="nav-links">
             <li><a href="#features">Возможности</a></li>
-            <li><a href="#demo">Демо-меню</a></li>
+            <li><a href="#demo">Интерфейс</a></li>
             <li><a href="#changelog">Обновления</a></li>
             <li><a href="#install">Установка</a></li>
             <li><a href="javascript:void(0)" onclick="toggleTheme()" id="theme-toggle" class="nav-links a">🌙 Тема</a></li>
@@ -27,8 +27,8 @@
 
     <header class="hero reveal">
         <div class="hero-content">
-            <!-- ОБНОВЛЕНА ВЕРСИЯ -->
-            <div class="badge" style="background: rgba(255, 170, 0, 0.1); color: #ffaa00; border-color: rgba(255, 170, 0, 0.2);">Beta Test · v1.0.2</div>
+            <!-- СТАТУС PRE-RELEASE -->
+            <div class="badge" style="background: rgba(255, 100, 100, 0.1); color: #ff6464; border-color: rgba(255, 100, 100, 0.2);">Pre-release · v1.0.3</div>
             <h1>Не просто скрипт.<br>Это твой арсенал.</h1>
             <p>Аимбот, Сайлент Аим, ESP, Зимний оверлей, Эмоции и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
             <div class="buttons">
@@ -71,16 +71,16 @@
         </div>
     </section>
 
-    <!-- ДЕМО-МЕНЮ С ЭФФЕКТОМ ЛУПЫ -->
+    <!-- ДЕМО-МЕНЮ (КАРТИНКА) -->
     <section id="demo" class="demo-section">
         <div class="section-header reveal">
-            <h2>Попробуй в деле</h2>
-            <p>Наведи мышку на меню, чтобы рассмотреть детали.</p>
+            <h2>Наш интерфейс</h2>
+            <p>Так выглядит меню CastDLC в игре.</p>
         </div>
         
         <div class="demo-container reveal">
-            <div class="zoom-container" id="zoom-container">
-                <img src="menu-demo.png" alt="CastDLC Menu" class="zoom-image" id="zoom-image">
+            <div class="demo-image-wrapper">
+                <img src="menu-demo.png" alt="CastDLC Menu" class="demo-image">
             </div>
         </div>
     </section>
@@ -91,7 +91,22 @@
         </div>
         <div class="timeline">
             
-            <!-- НОВЫЙ ПАТЧ 1.0.2 -->
+            <!-- PRE-RELEASE 1.0.3 -->
+            <div class="timeline-item reveal">
+                <div class="timeline-dot" style="background: #ff6464; box-shadow: 0 0 10px rgba(255, 100, 100, 0.5);"></div>
+                <div class="timeline-content glass-card">
+                    <div class="timeline-date" style="color: #ff6464;">PRE-RELEASE 1.0.3</div>
+                    <h4>Версия 1.0.3 (Pre-release)</h4>
+                    <p>
+                        • Полностью новое меню (VISUALS)<br>
+                        • Новый логотип<br>
+                        • Обновлён Click Warp<br>
+                        • 3D боксы в ESP (временно не работают)
+                    </p>
+                </div>
+            </div>
+
+            <!-- ПАТЧ 1.0.2 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
@@ -100,20 +115,20 @@
                     <p>
                         • Обновлён инвиз<br>
                         • Обновлена функция в ноуклипе<br>
-                        • Добавлен небольшой байпасс античита (функцией)<br>
+                        • Добавлен небольшой байпасс античита<br>
                         • Удалены лишние вкладки и функции
                     </p>
                 </div>
             </div>
 
-            <!-- СТАРЫЙ ПАТЧ 1.0.1 -->
+            <!-- ПАТЧ 1.0.1 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
                     <div class="timeline-date" style="color: #888;">ПАТЧ 1.0.1</div>
                     <h4>Версия 1.0.1 (Beta)</h4>
                     <p>
-                        • Исправлен Click Warp (теперь работает стабильно)<br>
+                        • Исправлен Click Warp<br>
                         • Обновлён инвиз<br>
                         • В ноуклип добавлены 2 новые функции<br>
                         • Мелкие правки в Silent Aim<br>
@@ -122,7 +137,7 @@
                 </div>
             </div>
 
-            <!-- СТАРАЯ ВЕРСИЯ 1.0.0 -->
+            <!-- ВЕРСИЯ 1.0.0 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
