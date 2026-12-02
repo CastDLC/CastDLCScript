@@ -1,29 +1,3 @@
---[[
-	CastDLC — самостоятельный визуальный скрипт (Roblox)
-	Версия: 1.0.1
-	Погода и молнии, чамсы, ноуклип с полётом и T-позой, видимый аим и сайлент-аим,
-	зимний оверлей, эмоции, клик-варп с 3D-рамкой, Dynamic Island и Target HUD,
-	аура, искры, свечение, ESP игроков, атмосфера, цветокор,
-	виньетка, графика, фрикам, HUD и свои бинды.
-	Режимы HUD: STANDARD и DAHOOD (патроны, HP/броня, прицел, перезарядка).
-
-	Запуск: вставить целиком в executor / LocalScript и выполнить.
-	Управление:
-		Insert — открыть / закрыть меню (бинды настраиваются во вкладке БИНДЫ)
-		Кнопка «СБРОСИТЬ ВСЁ» — вернуть всё как было
-
-	Безопасный старт: при загрузке НЕ трогаются Workspace, Lighting и персонаж.
-	Все эффекты создаются лениво, только когда включены в меню.
-	Весь код обёрнут в xpcall — при ошибке покажется красный экран с текстом.
-
-	Большие блоки (визуал, меню, хвост) вынесены в отдельные функции:
-	у Roblox лимит 200 локальных переменных на функцию, и без этого
-	скрипт падал с «Out of local registers ... exceeded limit 200».
-]]
-
--- ===================== ЭКРАН ОШИБКИ =====================
--- Определён ДО основного кода, чтобы поймать любую ошибку скрипта
--- и показать её текстом, а не молча уронить всё.
 
 local function showErrorScreen(message)
 	local okAll = pcall(function()
@@ -106,14 +80,10 @@ local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
--- Безопасный старт: на загрузке ничего не трогаем (ни Workspace, ни Lighting,
--- ни персонажа). Все эффекты включаются вручную в меню.
--- Если игра всё равно падает — дело не в эффектах.
+
 local SAFE_START = true
 
--- Трассировка запуска. Если клиент вылетает при старте, в консоли раннера
--- останется последняя пройденная стадия — по ней видно, где именно падает.
--- Когда всё стабильно — можно поставить false, чтобы не спамить.
+
 local DEBUG_BOOT = true
 local function boot(stage)
 	if DEBUG_BOOT then
@@ -154,8 +124,8 @@ local TEXT = Color3.fromRGB(240, 242, 248)
 local DIM = Color3.fromRGB(146, 150, 166)
 local TRACK_OFF = Color3.fromRGB(42, 42, 52)
 local DANGER = Color3.fromRGB(255, 106, 138)
-local CARD_W = 704
-local CARD_H = 462
+local CARD_W = 820
+local CARD_H = 520
 
 local initialClockTime = Lighting.ClockTime
 
@@ -170,6 +140,12 @@ local S = {
 	freezeAnim = false,
 	esp = false,
 	espRange = 400,
+	espTags = true,
+	espBox = true,
+	espFill = false,
+	espFillAlpha = 0.22,
+	espSkeleton = true,
+	espHealth = true,
 	noclip = false,
 	aim = false,
 	aimSmooth = 14,
@@ -190,33 +166,23 @@ local S = {
 	aimWallCheck = true,
 	aimNpc = true,
 	aimForceCam = false,
-	silent = false,
-	silentFov = 90,
-	silentDistance = 600,
-	silentHold = false,
-	-- true  = скрипт подменяет лучи выстрела, камера не двигается (то, что нужно)
-	-- false = запасные режимы: ассист камеры или снап
-	silentHooks = true,
-	-- true = не трогаем __namecall вообще (только __index/mouse.Hit).
-	-- namecallinstance его не видит, но игры, которые считают выстрел
-	-- через workspace:Raycast, в этом режиме не перехватываются.
-	silentStealth = true,
-	silentAssist = false,
-	assistFov = 40,
-	assistOnlyFire = true,
-	-- фрикам: тело далеко, камера летает (локальную прозрачность убрали)
+	-- invisible: тело далеко, камера летает (локальную прозрачность убрали)
 	invisFar = true,
-	-- лёгкий байпасс античита (отдельная функция, по умолчанию выключен)
+	-- лёгкий байпасс без хуков: держит позицию, если античит телепортит
 	bypass = false,
-	bypassReports = true,
-	bypassRestore = true,
-	snapHoldMs = 70,
-	snapContinuous = true,
+	bypassAnchor = true,
+	bypassThreshold = 60,
+	-- старый режим: глушить античит-репорты через __namecall (по умолчанию выкл)
+	bypassReports = false,
+	-- HUD байпасса справа сверху
+	bypassHud = true,
+	-- авто-перезапуск после «Перезайти»/«Новый сервер»
+	autoReload = true,
+	selfUrl = "",
 	walkEnabled = false,
 	jumpEnabled = false,
 	walkSpeed = 16,
 	jumpPower = 50,
-	espTags = true,
 	winter = false,
 	clickWarp = false,
 	warpColor = Color3.fromRGB(150, 216, 255),
@@ -245,12 +211,12 @@ local S = {
 	charGlow = false,
 	tpose = false,
 	tposeGhost = true,
+	-- принудительно рисовать T-позу копиями рук (для игр, где моторы игнорируются)
+	tposeForceGhost = false,
 	-- пользовательские настройки ноуклипа
 	tposeEnabled = true,
 	rmbUnfreeze = true,
 	rmbUnfreezeActive = false,
-	-- asset ID своего логотипа в шапке меню (пусто = штриховой знак)
-	logoAsset = "",
 	flyVel = nil,
 	flyPos = nil,
 	rig = "?",
@@ -310,6 +276,14 @@ if oldAuraChar then
 			end)
 		end
 	end
+end
+
+-- папка ауры теперь живёт в Workspace: убираем её от прошлого запуска
+local oldAuraFolder = Workspace:FindFirstChild("CastAura")
+if oldAuraFolder then
+	pcall(function()
+		oldAuraFolder:Destroy()
+	end)
 end
 
 -- остатки прошлого запуска: HUD, фрикам, виньетка, вспышки, загрузка
@@ -1634,14 +1608,14 @@ local function setTPose(on)
 			-- одежда, текстуры и нормальная форма рук — никаких копий.
 			-- Копии оставляем для остальных ригов, где моторы могут быть
 			-- нестандартными (Brookhaven и подобные).
-			if rig == "R6" then
+			if rig == "R6" and not S.tposeForceGhost then
 				ghostDestroy()
 				collectArms(char)
 
 				if not arms then
 					pcall(ghostCreate, char)
 				end
-			elseif S.tposeGhost then
+			elseif S.tposeGhost or S.tposeForceGhost then
 				pcall(ghostCreate, char)
 			end
 
@@ -1685,7 +1659,7 @@ local function updateTPose()
 		local rig = detectRig(char)
 		S.rig = rig
 
-		if rig == "R6" then
+		if rig == "R6" and not S.tposeForceGhost then
 			ghostDestroy()
 
 			if not armsValid(char) then
@@ -1695,12 +1669,12 @@ local function updateTPose()
 			if not arms then
 				pcall(ghostCreate, char)
 			end
-		elseif not S.tposeGhost then
+		elseif not (S.tposeGhost or S.tposeForceGhost) then
 			ghostDestroy()
 		elseif not ghost or ghost.char ~= char or not ghost.folder.Parent then
 			pcall(ghostCreate, char)
 		end
-	elseif ghost and ghost.char ~= char and S.tposeGhost then
+	elseif ghost and ghost.char ~= char and (S.tposeGhost or S.tposeForceGhost) then
 		pcall(ghostCreate, char)
 	end
 
@@ -1720,12 +1694,13 @@ end
 local AURA = (function()
 
 local holder = nil
-local fxPart = nil
+local attachment = nil
 local light = nil
 local orbs = {}
 local ring = {}
 local time = 0
 local lastTry = 0
+local lastRoot = nil
 
 local ICE = Color3.fromRGB(140, 214, 255)
 local GOLD = Color3.fromRGB(255, 206, 126)
@@ -1737,9 +1712,9 @@ local function destroyAll()
 		end)
 	end
 
-	if fxPart then
+	if attachment then
 		pcall(function()
-			fxPart:Destroy()
+			attachment:Destroy()
 		end)
 	end
 
@@ -1750,27 +1725,28 @@ local function destroyAll()
 	end
 
 	holder = nil
-	fxPart = nil
+	attachment = nil
 	light = nil
 	orbs = {}
 	ring = {}
 	time = 0
+	lastRoot = nil
 end
 
-local function makeOrb(parent, i, color)
+local function makeOrb(i, color)
 	local part = Instance.new("Part")
 	part.Name = "CastAuraOrb"
 	part.Shape = Enum.PartType.Ball
 	part.Material = Enum.Material.Neon
-	part.Size = Vector3.new(0.52, 0.52, 0.52)
+	part.Size = Vector3.new(0.62, 0.62, 0.62)
 	part.Color = color
-	part.Transparency = 0.05
+	part.Transparency = 0
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Parent = parent
+	part.Parent = holder
 
 	local glow = Instance.new("PointLight")
 	glow.Color = color
@@ -1791,18 +1767,19 @@ local function build()
 	end
 
 	local char = player.Character
-	local root = char and (char:FindFirstChild("HumanoidRootPart")
-		or char.PrimaryPart or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Head"))
+	local root = char and char:FindFirstChild("HumanoidRootPart")
 	if not (char and root) then
 		return
 	end
 
+	-- Держим ауру в Workspace, а не в персонаже: игры и стандартные
+	-- character-скрипты любят чистить лишних детей модели.
 	holder = Instance.new("Folder")
 	holder.Name = "CastAura"
-	holder.Parent = char
+	holder.Parent = Workspace
 
 	for i = 1, 3 do
-		makeOrb(holder, i, (i == 2) and GOLD or ICE)
+		makeOrb(i, (i == 2) and GOLD or ICE)
 		orbs[i].part.CFrame = root.CFrame * CFrame.new(0, 1, 0)
 	end
 
@@ -1812,9 +1789,9 @@ local function build()
 		p.Name = "CastAuraSpark"
 		p.Shape = Enum.PartType.Ball
 		p.Material = Enum.Material.Neon
-		p.Size = Vector3.new(0.16, 0.16, 0.16)
+		p.Size = Vector3.new(0.18, 0.18, 0.18)
 		p.Color = (i % 3 == 0) and GOLD or ICE
-		p.Transparency = 0.1
+		p.Transparency = 0
 		p.Anchored = true
 		p.CanCollide = false
 		p.CanQuery = false
@@ -1825,26 +1802,10 @@ local function build()
 		ring[i] = p
 	end
 
-	-- невидимая «носилка» для частиц, приварена к корню
-	fxPart = Instance.new("Part")
-	fxPart.Name = "CastAuraFx"
-	fxPart.Size = Vector3.new(0.6, 0.6, 0.6)
-	fxPart.Transparency = 1
-	fxPart.Anchored = true
-	fxPart.CanCollide = false
-	fxPart.CanQuery = false
-	fxPart.CanTouch = false
-	fxPart.CastShadow = false
-	fxPart.Massless = true
-	fxPart.CFrame = root.CFrame
-
-	local weld = Instance.new("WeldConstraint")
-	weld.Part0 = root
-	weld.Part1 = fxPart
-	weld.Parent = fxPart
-
-	fxPart.Parent = char
-	fxPart.Anchored = false
+	-- частицы вешаем на Attachment прямо в корне: они точно едут за телом
+	attachment = Instance.new("Attachment")
+	attachment.Name = "CastAuraFx"
+	attachment.Parent = root
 
 	local dust = Instance.new("ParticleEmitter")
 	dust.Name = "CastAuraDust"
@@ -1866,7 +1827,7 @@ local function build()
 	dust.Speed = NumberRange.new(0.3, 1.2)
 	dust.SpreadAngle = Vector2.new(180, 180)
 	dust.Acceleration = Vector3.new(0, 1.8, 0)
-	dust.Parent = fxPart
+	dust.Parent = attachment
 
 	local gold = dust:Clone()
 	gold.Name = "CastAuraGold"
@@ -1874,7 +1835,7 @@ local function build()
 	gold.Lifetime = NumberRange.new(1.4, 2.6)
 	gold.Rate = 16
 	gold.Acceleration = Vector3.new(0, 2.4, 0)
-	gold.Parent = fxPart
+	gold.Parent = attachment
 
 	light = Instance.new("PointLight")
 	light.Name = "CastAuraLight"
@@ -1884,11 +1845,13 @@ local function build()
 	light.Decay = 2
 	light.Shadows = false
 	light.Parent = root
+
+	lastRoot = root
 end
 
-local function tryBuild()
+local function tryBuild(force)
 	local now = os.clock()
-	if now - lastTry < 1 then
+	if not force and now - lastTry < 1 then
 		return
 	end
 	lastTry = now
@@ -1905,10 +1868,9 @@ local function update(dt)
 	end
 
 	local char = player.Character
-	local root = char and (char:FindFirstChild("HumanoidRootPart")
-		or char.PrimaryPart or char:FindFirstChild("UpperTorso") or char:FindFirstChild("Head"))
+	local root = char and char:FindFirstChild("HumanoidRootPart")
 
-	if not (root and holder and holder.Parent == char) then
+	if not (root and holder and holder.Parent == Workspace and lastRoot == root) then
 		tryBuild()
 		return
 	end
@@ -1941,10 +1903,7 @@ end
 return {
 	refresh = function()
 		if S.aura then
-			local ok, err = pcall(build)
-			if not ok then
-				warn("[CastDLC] аура: " .. tostring(err))
-			end
+			tryBuild(true)
 		else
 			destroyAll()
 		end
@@ -1952,7 +1911,6 @@ return {
 	update = update,
 }
 end)()
-
 local refreshAura = AURA.refresh
 
 -- ===================== АТМОСФЕРА =====================
@@ -2430,240 +2388,615 @@ local function setFreezeAnim(on)
 end
 
 -- ===================== ESP ИГРОКОВ =====================
+--
+-- 3D-бокс, скелетон, ник и HP-бар. Цвет берётся из атмосферы (если она
+-- включена), поэтому ESP выглядит в одной гамме с миром.
+--
+-- Оптимизация: на игрока всего ~6 проекций для бокса (голова + корень)
+-- и готовый список костей, который обновляется раз в секунду. Рисуем
+-- не чаще 16 раз в секунду, объекты Drawing переиспользуются.
 
-local espHighlights = {}
-local espTags = {}
+local espPool = {}
+local espTimer = 0
 
-local function destroyTag(char)
-	local tag = espTags[char]
-	if tag then
-		pcall(function()
-			tag.gui:Destroy()
-		end)
-		espTags[char] = nil
+-- Настоящие 3D-боксы в мире: SelectionBox вокруг модели персонажа.
+-- Он даёт тонкие рёбра и необязательную заливку граней.
+local espBoxes = {}
+
+local hasDrawing = false
+
+pcall(function()
+	hasDrawing = Drawing ~= nil
+end)
+
+local DEFAULT_TINT = Color3.fromRGB(190, 205, 225)
+
+local function espTint()
+	if atmosphere and atmosphere.Parent then
+		return atmosphere.Color
 	end
+
+	return DEFAULT_TINT
+end
+
+local function hpColor(pct)
+	if pct > 0.6 then
+		return Color3.fromRGB(126, 255, 176)
+	end
+
+	if pct > 0.3 then
+		return Color3.fromRGB(255, 214, 120)
+	end
+
+	return Color3.fromRGB(255, 96, 118)
+end
+
+-- 12 рёбер куба в локальных координатах: от -1 до 1 по каждой оси.
+local BOX_EDGES = {
+	{ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1) },
+	{ Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1) },
+	{ Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1) },
+	{ Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1) },
+	{ Vector3.new(-1, -1, -1), Vector3.new(-1, 1, -1) },
+	{ Vector3.new(1, -1, -1), Vector3.new(1, 1, -1) },
+	{ Vector3.new(-1, -1, 1), Vector3.new(-1, 1, 1) },
+	{ Vector3.new(1, -1, 1), Vector3.new(1, 1, 1) },
+	{ Vector3.new(-1, -1, -1), Vector3.new(-1, -1, 1) },
+	{ Vector3.new(1, -1, -1), Vector3.new(1, -1, 1) },
+	{ Vector3.new(-1, 1, -1), Vector3.new(-1, 1, 1) },
+	{ Vector3.new(1, 1, -1), Vector3.new(1, 1, 1) },
+}
+
+local function destroyBoxData(data)
+	for _, e in ipairs(data.edges) do
+		pcall(function()
+			e:Destroy()
+		end)
+	end
+
+	if data.fill then
+		pcall(function()
+			data.fill:Destroy()
+		end)
+	end
+end
+
+local function clearBoxes()
+	for char, data in pairs(espBoxes) do
+		destroyBoxData(data)
+		espBoxes[char] = nil
+	end
+end
+
+local function newBoxData(tint)
+	local data = { edges = {}, fill = nil }
+
+	for i = 1, #BOX_EDGES do
+		local e = Instance.new("BoxHandleAdornment")
+		e.Name = "CastEspEdge"
+		e.AlwaysOnTop = true
+		e.Transparency = 0
+		e.Color3 = tint
+		e.Parent = guiParent
+		data.edges[i] = e
+	end
+
+	local f = Instance.new("BoxHandleAdornment")
+	f.Name = "CastEspFill"
+	f.AlwaysOnTop = true
+	f.Transparency = 1
+	f.Color3 = tint
+	f.Parent = guiParent
+	data.fill = f
+
+	return data
+end
+
+local function updateBox(char, tint, dist)
+	if not S.espBox then
+		local old = espBoxes[char]
+
+		if old then
+			destroyBoxData(old)
+			espBoxes[char] = nil
+		end
+
+		return
+	end
+
+	local data = espBoxes[char]
+
+	if not data then
+		data = newBoxData(tint)
+		espBoxes[char] = data
+	end
+
+	local ok, cf, size = pcall(function()
+		local c, s = char:GetBoundingBox()
+		return c, s
+	end)
+
+	if not ok or not cf or not size then
+		return
+	end
+
+	local half = size * 0.5
+	local thick = math.clamp(0.05 + (dist or 0) * 0.0003, 0.05, 0.18)
+
+	for i = 1, #BOX_EDGES do
+		local edge = BOX_EDGES[i]
+		local a = edge[1]
+		local b = edge[2]
+
+		local ax, ay, az = a.X * half.X, a.Y * half.Y, a.Z * half.Z
+		local bx, by, bz = b.X * half.X, b.Y * half.Y, b.Z * half.Z
+
+		local mid = Vector3.new((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5)
+		local sx = math.abs(bx - ax) + thick
+		local sy = math.abs(by - ay) + thick
+		local sz = math.abs(bz - az) + thick
+
+		local e = data.edges[i]
+		e.CFrame = cf * CFrame.new(mid)
+		e.Size = Vector3.new(sx, sy, sz)
+		e.Color3 = tint
+		e.Transparency = 0
+	end
+
+	local f = data.fill
+	f.CFrame = cf
+	f.Size = size
+	f.Color3 = tint
+
+	if S.espFill then
+		local alpha = math.clamp(S.espFillAlpha or 0.22, 0, 1)
+		f.Transparency = 1 - alpha
+	else
+		f.Transparency = 1
+	end
+end
+
+local function ensureLine(e, index)
+	local o = e.lines[index]
+
+	if not o then
+		local ok, obj = pcall(function()
+			return Drawing.new("Line")
+		end)
+
+		if not (ok and obj) then
+			return nil
+		end
+
+		pcall(function()
+			obj.Thickness = 1
+			obj.Transparency = 1
+			obj.Visible = false
+		end)
+
+		e.lines[index] = obj
+		o = obj
+	end
+
+	return o
+end
+
+local function ensureSquare(e, index)
+	local o = e.squares[index]
+
+	if not o then
+		local ok, obj = pcall(function()
+			return Drawing.new("Square")
+		end)
+
+		if not (ok and obj) then
+			return nil
+		end
+
+		pcall(function()
+			obj.Thickness = 1
+			obj.Filled = false
+			obj.Transparency = 1
+			obj.Visible = false
+		end)
+
+		e.squares[index] = obj
+		o = obj
+	end
+
+	return o
+end
+
+local function ensureText(e, index)
+	local o = e.texts[index]
+
+	if not o then
+		local ok, obj = pcall(function()
+			return Drawing.new("Text")
+		end)
+
+		if not (ok and obj) then
+			return nil
+		end
+
+		pcall(function()
+			obj.Center = true
+			obj.Outline = true
+			obj.OutlineColor = Color3.fromRGB(0, 0, 0)
+			obj.Size = 12
+			obj.Transparency = 1
+			obj.Visible = false
+		end)
+
+		e.texts[index] = obj
+		o = obj
+	end
+
+	return o
+end
+
+local function entryFor(char)
+	local e = espPool[char]
+
+	if not e then
+		e = {
+			lines = {},
+			squares = {},
+			texts = {},
+			li = 0,
+			si = 0,
+			ti = 0,
+			root = nil,
+			joints = nil,
+			box = nil,
+			stamp = 0,
+		}
+
+		espPool[char] = e
+	end
+
+	return e
+end
+
+local function hideAll(e)
+	for _, o in pairs(e.lines) do
+		pcall(function()
+			o.Visible = false
+		end)
+	end
+
+	for _, o in pairs(e.squares) do
+		pcall(function()
+			o.Visible = false
+		end)
+	end
+
+	for _, o in pairs(e.texts) do
+		pcall(function()
+			o.Visible = false
+		end)
+	end
+
+	e.li = 0
+	e.si = 0
+	e.ti = 0
+end
+
+local function destroyEntry(char)
+	local e = espPool[char]
+
+	if not e then
+		return
+	end
+
+	for _, o in pairs(e.lines) do
+		pcall(function()
+			o:Remove()
+		end)
+	end
+
+	for _, o in pairs(e.squares) do
+		pcall(function()
+			o:Remove()
+		end)
+	end
+
+	for _, o in pairs(e.texts) do
+		pcall(function()
+			o:Remove()
+		end)
+	end
+
+	espPool[char] = nil
 end
 
 local function clearEsp()
-	for char, h in pairs(espHighlights) do
-		pcall(function()
-			h:Destroy()
-		end)
+	for char in pairs(espPool) do
+		destroyEntry(char)
 	end
-	espHighlights = {}
 
-	for char in pairs(espTags) do
-		destroyTag(char)
-	end
+	espPool = {}
+	clearBoxes()
 end
 
-local function espColor(dist)
-	if dist < 80 then
-		return Color3.fromRGB(120, 255, 180)
-	end
-	if dist < 250 then
-		return Color3.fromRGB(255, 214, 120)
-	end
-	return Color3.fromRGB(255, 120, 150)
+local function nextLine(e)
+	e.li = e.li + 1
+	return ensureLine(e, e.li)
 end
 
-local espTimer = 0
+local function nextSquare(e)
+	e.si = e.si + 1
+	return ensureSquare(e, e.si)
+end
 
--- Неймтаг: ник, полоса HP и дистанция над головой. Живёт в BillboardGui,
--- поэтому сам следит за головой и виден сквозь стены.
-local function updateTag(char, dist, col)
-	if not S.espTags then
-		destroyTag(char)
+local function nextText(e)
+	e.ti = e.ti + 1
+	return ensureText(e, e.ti)
+end
+
+-- связи скелетона: для R15 и R6 сразу, лишние просто не найдутся
+local SKELETON = {
+	{ { "Head" }, { "UpperTorso", "Torso" } },
+	{ { "UpperTorso" }, { "LowerTorso" } },
+	{ { "Torso" }, { "HumanoidRootPart" } },
+	{ { "UpperTorso", "Torso" }, { "LeftUpperArm", "Left Arm" } },
+	{ { "LeftUpperArm", "Left Arm" }, { "LeftLowerArm" } },
+	{ { "LeftLowerArm" }, { "LeftHand" } },
+	{ { "UpperTorso", "Torso" }, { "RightUpperArm", "Right Arm" } },
+	{ { "RightUpperArm", "Right Arm" }, { "RightLowerArm" } },
+	{ { "RightLowerArm" }, { "RightHand" } },
+	{ { "LowerTorso", "Torso" }, { "LeftUpperLeg", "Left Leg" } },
+	{ { "LeftUpperLeg", "Left Leg" }, { "LeftLowerLeg" } },
+	{ { "LeftLowerLeg" }, { "LeftFoot" } },
+	{ { "LowerTorso", "Torso" }, { "RightUpperLeg", "Right Leg" } },
+	{ { "RightUpperLeg", "Right Leg" }, { "RightLowerLeg" } },
+	{ { "RightLowerLeg" }, { "RightFoot" } },
+}
+
+local function resolvePart(char, names)
+	for _, name in ipairs(names) do
+		local p = char:FindFirstChild(name)
+
+		if p and p:IsA("BasePart") then
+			return p
+		end
+	end
+
+	return nil
+end
+
+local function project(cam, pos)
+	local v = cam:WorldToViewportPoint(pos)
+
+	if v.Z <= 0 then
+		return nil
+	end
+
+	return Vector2.new(v.X, v.Y), v.Z
+end
+
+-- Кэш костей: пересобираем раз в секунду, чтобы не искать части каждый кадр.
+local function ensureRig(e, char)
+	local now = os.clock()
+	local root = char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head")
+	local feet = resolvePart(char, { "LeftFoot", "RightFoot", "Left Leg", "Right Leg" })
+
+	if e.joints and e.root == root and e.head == head and e.feet == feet and now - e.stamp < 1 then
 		return
 	end
 
-	local tag = espTags[char]
-	local head = char:FindFirstChild("Head") or char:FindFirstChild("UpperTorso")
+	e.root = root
+	e.head = head
+	e.feet = feet
+	e.stamp = now
+	e.joints = {}
 
-	if not head then
-		destroyTag(char)
+	for _, pair in ipairs(SKELETON) do
+		local a = resolvePart(char, pair[1])
+		local b = resolvePart(char, pair[2])
+
+		if a and b and a ~= b then
+			e.joints[#e.joints + 1] = { a, b }
+		end
+	end
+end
+
+local function drawLine(e, from, to, color, thickness, transparency)
+	local o = nextLine(e)
+	if not o then
 		return
 	end
 
-	if not tag or not tag.gui.Parent or tag.head ~= head then
-		destroyTag(char)
+	pcall(function()
+		o.From = from
+		o.To = to
+		o.Color = color
+		o.Thickness = thickness or 1
+		o.Transparency = transparency or 0
+		o.Visible = true
+	end)
+end
 
-		local gui = Instance.new("BillboardGui")
-		gui.Name = "GTC_ESPTag"
-		gui.Size = UDim2.fromOffset(190, 42)
-		gui.StudsOffset = Vector3.new(0, 2.2, 0)
-		gui.AlwaysOnTop = true
-		gui.MaxDistance = S.espRange
-		gui.Adornee = head
-		gui.Parent = head
-
-		local nameLabel = Instance.new("TextLabel")
-		nameLabel.AnchorPoint = Vector2.new(0.5, 0)
-		nameLabel.Position = UDim2.new(0.5, 0, 0, 0)
-		nameLabel.Size = UDim2.new(1, 0, 0, 16)
-		nameLabel.BackgroundTransparency = 1
-		nameLabel.Font = Enum.Font.GothamBold
-		nameLabel.TextSize = 13
-		nameLabel.TextColor3 = col
-		nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-		nameLabel.TextStrokeTransparency = 0.35
-		nameLabel.TextXAlignment = Enum.TextXAlignment.Center
-		nameLabel.TextTruncate = Enum.TextTruncate.AtEnd
-		nameLabel.Text = char.Name
-		nameLabel.Parent = gui
-
-		local barBack = Instance.new("Frame")
-		barBack.AnchorPoint = Vector2.new(0.5, 0)
-		barBack.Position = UDim2.new(0.5, 0, 0, 19)
-		barBack.Size = UDim2.fromOffset(104, 5)
-		barBack.BackgroundColor3 = Color3.fromRGB(28, 34, 48)
-		barBack.BorderSizePixel = 0
-		barBack.Parent = gui
-
-		local barCorner = Instance.new("UICorner")
-		barCorner.CornerRadius = UDim.new(1, 0)
-		barCorner.Parent = barBack
-
-		local barFill = Instance.new("Frame")
-		barFill.Size = UDim2.new(1, 0, 1, 0)
-		barFill.BackgroundColor3 = Color3.fromRGB(126, 255, 176)
-		barFill.BorderSizePixel = 0
-		barFill.Parent = barBack
-
-		local barFillCorner = Instance.new("UICorner")
-		barFillCorner.CornerRadius = UDim.new(1, 0)
-		barFillCorner.Parent = barFill
-
-		local distLabel = Instance.new("TextLabel")
-		distLabel.AnchorPoint = Vector2.new(0.5, 0)
-		distLabel.Position = UDim2.new(0.5, 0, 0, 26)
-		distLabel.Size = UDim2.new(1, 0, 0, 12)
-		distLabel.BackgroundTransparency = 1
-		distLabel.Font = Enum.Font.Code
-		distLabel.TextSize = 10
-		distLabel.TextColor3 = DIM
-		distLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-		distLabel.TextStrokeTransparency = 0.5
-		distLabel.TextXAlignment = Enum.TextXAlignment.Center
-		distLabel.Text = ""
-		distLabel.Parent = gui
-
-		tag = {
-			gui = gui,
-			head = head,
-			name = nameLabel,
-			bar = barFill,
-			dist = distLabel,
-		}
-		espTags[char] = tag
+local function drawBar(e, pos, size, color, filled)
+	local o = nextSquare(e)
+	if not o then
+		return
 	end
 
-	tag.gui.MaxDistance = S.espRange
-	tag.name.Text = char.Name
-	tag.name.TextColor3 = col
+	pcall(function()
+		o.Position = pos
+		o.Size = size
+		o.Color = color
+		o.Filled = filled and true or false
+		o.Thickness = 1
+		o.Transparency = filled and 0.05 or 0.5
+		o.Visible = true
+	end)
+end
 
-	local hum = char:FindFirstChildOfClass("Humanoid")
-	local pct = 1
-
-	if hum then
-		pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+local function drawText(e, pos, text, color, size)
+	local o = nextText(e)
+	if not o then
+		return
 	end
 
-	tag.bar.Size = UDim2.new(pct, 0, 1, 0)
-	tag.bar.BackgroundColor3 = Color3.fromRGB(255, 96, 118):Lerp(Color3.fromRGB(126, 255, 176), pct)
-	tag.dist.Text = tostring(math.floor(dist)) .. " м"
+	pcall(function()
+		o.Position = pos
+		o.Text = text
+		o.Color = color or DEFAULT_TINT
+		o.Size = size or 12
+		o.Visible = true
+	end)
 end
 
 local function updateEsp(dt)
 	if not S.esp then
-		if next(espHighlights) ~= nil or next(espTags) ~= nil then
+		if next(espPool) ~= nil or next(espBoxes) ~= nil then
 			clearEsp()
 		end
+
 		return
 	end
 
+	if not S.espBox and next(espBoxes) ~= nil then
+		clearBoxes()
+	end
+
 	espTimer = espTimer + dt
-	if espTimer < 0.4 then
+	if espTimer < 0.06 then
 		return
 	end
 	espTimer = 0
 
 	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+
+	local viewport = cam.ViewportSize
+	local tint = espTint()
 	local seen = {}
+	local seenBoxes = {}
 
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= player then
 			local char = plr.Character
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
 			local root = char and char:FindFirstChild("HumanoidRootPart")
 
-			if char and root then
-				local dist = 0
-				if cam then
-					dist = (root.Position - cam.CFrame.Position).Magnitude
-				end
+			if char and hum and root and hum.Health > 0 then
+				local dist = (root.Position - cam.CFrame.Position).Magnitude
 
 				if dist <= S.espRange then
-					local h = espHighlights[char]
+					seenBoxes[char] = true
+					updateBox(char, tint, dist)
 
-					if not h or not h.Parent then
-						if h then
-							pcall(function()
-								h:Destroy()
-							end)
+					local rootScreen = project(cam, root.Position)
+
+					if rootScreen
+						and rootScreen.X > -600 and rootScreen.X < viewport.X + 600
+						and rootScreen.Y > -600 and rootScreen.Y < viewport.Y + 600
+					then
+						seen[char] = true
+						local e = entryFor(char)
+						hideAll(e)
+						ensureRig(e, char)
+
+						local head = e.head
+						local minX, minY, maxX, maxY = nil, nil, nil, nil
+
+						local function addPoint(p)
+							if not p then
+								return
+							end
+
+							minX = minX and math.min(minX, p.X) or p.X
+							minY = minY and math.min(minY, p.Y) or p.Y
+							maxX = maxX and math.max(maxX, p.X) or p.X
+							maxY = maxY and math.max(maxY, p.Y) or p.Y
 						end
 
-						h = Instance.new("Highlight")
-						h.Name = "GTC_ESP"
-						h.FillTransparency = 0.68
-						h.OutlineTransparency = 0
-						h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-						h.Parent = char
-						espHighlights[char] = h
+						-- 6 проекций вместо сотни: верх головы, бока головы,
+						-- низ стоп и бока корня. Бокс на всю фигуру и не дёргается.
+						if head then
+							local headHalf = head.Size.Y * 0.5
+							local headRight = head.CFrame.RightVector * (head.Size.X * 0.5)
+							addPoint(project(cam, head.Position + Vector3.new(0, headHalf, 0)))
+							addPoint(project(cam, head.Position + headRight))
+							addPoint(project(cam, head.Position - headRight))
+						end
+
+						local feet = e.feet or root
+						addPoint(project(cam, feet.Position - Vector3.new(0, feet.Size.Y * 0.5, 0)))
+
+						local rootRight = root.CFrame.RightVector * (root.Size.X * 0.5)
+						addPoint(project(cam, root.Position + rootRight))
+						addPoint(project(cam, root.Position - rootRight))
+
+						if minX and maxX and maxX - minX > 2 and maxY - minY > 2 then
+							local w = maxX - minX
+							local h = maxY - minY
+
+							if S.espSkeleton and e.joints then
+								for i = 1, #e.joints do
+									local pair = e.joints[i]
+									local pa = project(cam, pair[1].Position)
+									local pb = project(cam, pair[2].Position)
+
+									if pa and pb then
+										drawLine(e, pa, pb, tint, 1, 0.2)
+									end
+								end
+							end
+
+							local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+
+							if S.espHealth then
+								local bx = minX - 6
+								drawBar(e, Vector2.new(bx, minY), Vector2.new(2, h), Color3.fromRGB(8, 8, 12), true)
+								drawBar(
+									e,
+									Vector2.new(bx, minY + h * (1 - pct)),
+									Vector2.new(2, math.max(h * pct, 1)),
+									hpColor(pct),
+									true
+								)
+							end
+
+							if S.espTags then
+								drawText(
+									e,
+									Vector2.new(minX + w / 2, minY - 15),
+									char.Name .. "  ·  " .. math.floor(dist) .. " м",
+									tint,
+									12
+								)
+							end
+						end
 					end
-
-					local col = espColor(dist)
-
-					if h.FillColor ~= col then
-						h.FillColor = col
-						h.OutlineColor = col:Lerp(Color3.fromRGB(255, 255, 255), 0.4)
-					end
-
-					if not h.Enabled then
-						h.Enabled = true
-					end
-
-					updateTag(char, dist, col)
-					seen[char] = true
-				else
-					local h = espHighlights[char]
-					if h then
-						h.Enabled = false
-					end
-
-					destroyTag(char)
 				end
 			end
 		end
 	end
 
-	for char, h in pairs(espHighlights) do
+	for char in pairs(espPool) do
 		if not seen[char] or not char.Parent then
-			pcall(function()
-				h:Destroy()
-			end)
-			espHighlights[char] = nil
+			destroyEntry(char)
 		end
 	end
 
-	for char in pairs(espTags) do
-		if not seen[char] then
-			destroyTag(char)
+	for char, data in pairs(espBoxes) do
+		if not seenBoxes[char] or not char.Parent then
+			destroyBoxData(data)
+			espBoxes[char] = nil
 		end
 	end
 end
 
 local function setEsp(on)
 	S.esp = on
+
 	if not on then
 		clearEsp()
 	end
@@ -3734,12 +4067,8 @@ end
 
 -- ===================== ДОП. ВИЗУАЛ =====================
 --
--- Кольцо под ногами, скан-линии, снег на экране и круги FOV для аима.
+-- Кольцо под ногами, скан-линии, снег на экране и круг FOV для аима.
 -- Всё чисто клиентское: части не сталкиваются и не запрашиваются физикой.
-
--- Мостик «сайлент → круг FOV/маркер»: EXTRA объявлен раньше модуля AIM,
--- поэтому позицию цели храним в общей таблице, а не в локальной AIM.
-local CAST_SILENT = { pos = nil, part = nil, char = nil }
 
 local EXTRA = (function()
 
@@ -3917,22 +4246,15 @@ local fovGui = nil
 local fovAimRing = nil
 local fovAimLabel = nil
 local fovAimPx = -1
-local fovSilRing = nil
-local fovSilLabel = nil
-local fovSilPx = -1
-local fovMark = nil
 local fovRetryAt = 0
 
 local updateFov
 local refreshFov
 
 function updateFov()
-	-- Два круга: AIM (синий) — видимый аимбот, SILENT (оранжевый) — сайлент.
-	-- Выключил фичу — её круг сразу уходит с экрана.
 	local showAim = S.drawFov and S.aim
-	local showSil = S.drawFov and S.silent
 
-	if not (showAim or showSil) then
+	if not showAim then
 		if fovGui then
 			fovGui.Enabled = false
 		end
@@ -3943,7 +4265,7 @@ function updateFov()
 		fovGui.Enabled = true
 	end
 
-	if not fovAimRing and not fovSilRing then
+	if not fovAimRing then
 		-- GUI мог снести респавн или сама игра — поднимаем заново
 		local now = os.clock()
 		if now >= fovRetryAt then
@@ -3955,8 +4277,6 @@ function updateFov()
 
 	if not fovGui or not fovGui.Parent then
 		fovAimRing = nil
-		fovSilRing = nil
-		fovMark = nil
 		fovGui = nil
 		return
 	end
@@ -3974,7 +4294,6 @@ function updateFov()
 	end
 
 	local aimDeg = math.clamp(S.aimFov or 120, 2, 179)
-	local silDeg = math.clamp(S.silentFov or 90, 2, 179)
 	local camFov = math.clamp(cam.FieldOfView, 1, 120)
 
 	-- Если FOV больше FOV камеры (120° против 70°), честный радиус уезжает
@@ -4038,31 +4357,6 @@ function updateFov()
 	elseif fovAimRing then
 		fovAimRing.Visible = false
 	end
-
-	if showSil and fovSilRing then
-		fovSilRing.Visible = true
-		fovSilPx = applyRing(fovSilRing, fovSilLabel, silDeg, fovSilPx, "SILENT FOV")
-	elseif fovSilRing then
-		fovSilRing.Visible = false
-	end
-
-	-- маркер цели сайлента: видно, куда реально уйдёт выстрел
-	if fovMark then
-		local sp = CAST_SILENT.pos
-
-		if showSil and sp then
-			local v, onScreen = cam:WorldToViewportPoint(sp)
-
-			if onScreen and v.Z > 0 then
-				fovMark.Visible = true
-				fovMark.Position = UDim2.fromOffset(v.X, v.Y)
-			else
-				fovMark.Visible = false
-			end
-		else
-			fovMark.Visible = false
-		end
-	end
 end
 
 function refreshFov()
@@ -4074,10 +4368,6 @@ function refreshFov()
 	fovAimRing = nil
 	fovAimLabel = nil
 	fovAimPx = -1
-	fovSilRing = nil
-	fovSilLabel = nil
-	fovSilPx = -1
-	fovMark = nil
 
 	if not S.drawFov then
 		return
@@ -4148,31 +4438,6 @@ function refreshFov()
 	end
 
 	fovAimRing, fovAimLabel = makeRing("RingAim", ACCENT)
-	fovSilRing, fovSilLabel = makeRing("RingSilent", ACCENT2)
-
-	-- точка на цели сайлента: сразу видно, что цель найдена
-	local mark = Instance.new("Frame")
-	mark.Name = "SilentTarget"
-	mark.AnchorPoint = Vector2.new(0.5, 0.5)
-	mark.Size = UDim2.fromOffset(12, 12)
-	mark.BackgroundColor3 = ACCENT2
-	mark.BackgroundTransparency = 0.25
-	mark.BorderSizePixel = 0
-	mark.Visible = false
-	mark.ZIndex = 5
-	mark.Parent = g
-
-	local markCorner = Instance.new("UICorner")
-	markCorner.CornerRadius = UDim.new(1, 0)
-	markCorner.Parent = mark
-
-	local markStroke = Instance.new("UIStroke")
-	markStroke.Color = Color3.fromRGB(255, 255, 255)
-	markStroke.Thickness = 1.5
-	markStroke.Transparency = 0.35
-	markStroke.Parent = mark
-
-	fovMark = mark
 
 	updateFov()
 end
@@ -4330,6 +4595,10 @@ local updateMovement = EXTRA.updateMovement
 local UI = (function()
 
 -- ===================== МЕНЮ (GTC NEO) =====================
+--
+-- Новый вид: широкая тёмная карточка, слева три панели-рейла с иконками,
+-- сверху по центру название вкладки с декоративными «крыльями», ниже —
+-- строки в две колонки. Активный элемент белый, синего нет.
 
 boot("перед созданием меню")
 
@@ -4353,6 +4622,64 @@ local windowScale = Instance.new("UIScale")
 windowScale.Scale = 1
 windowScale.Parent = window
 
+-- Подгоняем меню под экран: на телефоне 704 px не влезают, поэтому
+-- масштаб считается от вьюпорта. На ПК обычно остаётся 1.
+local function fitScale()
+	local cam = Workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local s = math.min((vp.X - 28) / CARD_W, (vp.Y - 28) / (CARD_H + 10))
+
+	if UserInputService.TouchEnabled and not UserInputService.MouseEnabled then
+		s = math.min(s, 0.88)
+	end
+
+	return math.clamp(s, 0.45, 1)
+end
+
+local baseScale = fitScale()
+windowScale.Scale = baseScale
+
+-- На телефоне клавиши Insert нет: без экранной кнопки меню после закрытия
+-- не открыть. Кнопка видна только на тач-устройствах и только когда меню
+-- закрыто; на ПК её нет.
+local setMenuOpen
+local menuButton = nil
+
+if UserInputService.TouchEnabled then
+	menuButton = Instance.new("TextButton")
+	menuButton.Name = "CastMenuButton"
+	menuButton.AnchorPoint = Vector2.new(0, 1)
+	menuButton.Size = UDim2.fromOffset(52, 52)
+	menuButton.Position = UDim2.new(0, 16, 1, -18)
+	menuButton.BackgroundColor3 = PANEL
+	menuButton.BackgroundTransparency = 0.05
+	menuButton.BorderSizePixel = 0
+	menuButton.AutoButtonColor = false
+	menuButton.Text = "≡"
+	menuButton.Font = Enum.Font.GothamBlack
+	menuButton.TextSize = 26
+	menuButton.TextColor3 = ACCENT
+	menuButton.ZIndex = 40
+	menuButton.Visible = false
+	menuButton.Parent = gui
+
+	local menuButtonCorner = Instance.new("UICorner")
+	menuButtonCorner.CornerRadius = UDim.new(0, 14)
+	menuButtonCorner.Parent = menuButton
+
+	local menuButtonStroke = Instance.new("UIStroke")
+	menuButtonStroke.Color = Color3.fromRGB(255, 255, 255)
+	menuButtonStroke.Thickness = 1
+	menuButtonStroke.Transparency = 0.55
+	menuButtonStroke.Parent = menuButton
+
+	menuButton.MouseButton1Click:Connect(function()
+		if setMenuOpen then
+			setMenuOpen(true)
+		end
+	end)
+end
+
 local shadow = Instance.new("Frame")
 shadow.Size = UDim2.fromOffset(CARD_W, CARD_H)
 shadow.Position = UDim2.fromOffset(0, 9)
@@ -4362,7 +4689,7 @@ shadow.BorderSizePixel = 0
 shadow.Parent = window
 
 local shadowCorner = Instance.new("UICorner")
-shadowCorner.CornerRadius = UDim.new(0, 22)
+shadowCorner.CornerRadius = UDim.new(0, 14)
 shadowCorner.Parent = shadow
 
 local card = Instance.new("Frame")
@@ -4381,20 +4708,20 @@ cardCorner.Parent = card
 
 local cardStroke = Instance.new("UIStroke")
 cardStroke.Color = Color3.fromRGB(255, 255, 255)
-cardStroke.Transparency = 0.55
+cardStroke.Transparency = 0.62
 cardStroke.Thickness = 1
 cardStroke.Parent = card
 
 local strokeGradient = Instance.new("UIGradient")
 strokeGradient.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(130, 130, 142)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(92, 92, 104)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
 })
 strokeGradient.Rotation = 25
 strokeGradient.Parent = cardStroke
 
--- лёгкий диагональный блик по фону, как на референсе
+-- лёгкий диагональный блик по фону
 local sheen = Instance.new("Frame")
 sheen.Name = "Sheen"
 sheen.Size = UDim2.new(1, 0, 1, 0)
@@ -4406,8 +4733,8 @@ sheen.Parent = card
 local sheenGradient = Instance.new("UIGradient")
 sheenGradient.Rotation = 35
 sheenGradient.Transparency = NumberSequence.new({
-	NumberSequenceKeypoint.new(0, 0.78),
-	NumberSequenceKeypoint.new(0.45, 0.93),
+	NumberSequenceKeypoint.new(0, 0.82),
+	NumberSequenceKeypoint.new(0.45, 0.94),
 	NumberSequenceKeypoint.new(0.75, 1),
 	NumberSequenceKeypoint.new(1, 1),
 })
@@ -4415,16 +4742,16 @@ sheenGradient.Parent = sheen
 
 -- тонкая градиентная полоска сверху
 local topBar = Instance.new("Frame")
-topBar.Size = UDim2.new(1, 0, 0, 2)
+topBar.Size = UDim2.new(1, 0, 0, 1)
 topBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-topBar.BackgroundTransparency = 0.35
+topBar.BackgroundTransparency = 0.4
 topBar.BorderSizePixel = 0
 topBar.Parent = card
 
 local topGradient = Instance.new("UIGradient")
 topGradient.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(160, 160, 172)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 150, 164)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
 })
 topGradient.Transparency = NumberSequence.new({
@@ -4434,76 +4761,123 @@ topGradient.Transparency = NumberSequence.new({
 })
 topGradient.Parent = topBar
 
--- Логотип: по умолчанию «каракуля»-треугольник из белых скруглённых
--- штрихов. Если в CONFIG вписать asset ID своей картинки, штрихи
--- скрываются и показывается загруженный логотип.
+-- Логотип в шапке: геометрический знак «C» с золотой искрой.
+-- Рисуется из Frame, поэтому не зависит от asset ID и шрифтов.
 local logo = Instance.new("Frame")
 logo.Name = "CastLogo"
-logo.Size = UDim2.fromOffset(44, 40)
-logo.Position = UDim2.fromOffset(12, 8)
+logo.Size = UDim2.fromOffset(42, 42)
+logo.Position = UDim2.fromOffset(13, 5)
 logo.BackgroundTransparency = 1
 logo.BorderSizePixel = 0
 logo.Parent = card
 
-local logoTicks = {}
+local logoGlow = Instance.new("Frame")
+logoGlow.Size = UDim2.fromOffset(40, 40)
+logoGlow.Position = UDim2.fromOffset(1, 1)
+logoGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+logoGlow.BackgroundTransparency = 0.93
+logoGlow.BorderSizePixel = 0
+logoGlow.Parent = logo
 
-local function logoTick(sx, sy, px, py, rot)
-	local f = Instance.new("Frame")
-	f.AnchorPoint = Vector2.new(0.5, 0.5)
-	f.Size = UDim2.fromOffset(sx, sy)
-	f.Position = UDim2.fromOffset(px, py)
-	f.Rotation = rot
-	f.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	f.BorderSizePixel = 0
-	f.Parent = logo
+local logoGlowCorner = Instance.new("UICorner")
+logoGlowCorner.CornerRadius = UDim.new(0, 14)
+logoGlowCorner.Parent = logoGlow
 
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(1, 0)
-	c.Parent = f
+local logoBadge = Instance.new("Frame")
+logoBadge.Size = UDim2.fromOffset(36, 36)
+logoBadge.Position = UDim2.fromOffset(3, 3)
+logoBadge.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+logoBadge.BackgroundTransparency = 0
+logoBadge.BorderSizePixel = 0
+logoBadge.Parent = logo
 
-	logoTicks[#logoTicks + 1] = f
-	return f
-end
+local logoBadgeCorner = Instance.new("UICorner")
+logoBadgeCorner.CornerRadius = UDim.new(0, 11)
+logoBadgeCorner.Parent = logoBadge
 
-logoTick(18, 5, 12, 33, -9)   -- низ, левая волна
-logoTick(17, 5, 28, 32, 7)    -- низ, правая волна
-logoTick(27, 5, 9, 18, 63)    -- левый склон
-logoTick(24, 5, 29, 12, 34)   -- верх
-logoTick(13, 5, 34, 23, 72)   -- залом справа
+local logoBadgeStroke = Instance.new("UIStroke")
+logoBadgeStroke.Color = Color3.fromRGB(255, 255, 255)
+logoBadgeStroke.Transparency = 0.7
+logoBadgeStroke.Thickness = 1
+logoBadgeStroke.Parent = logoBadge
 
-local logoImage = Instance.new("ImageLabel")
-logoImage.Name = "CastLogoImage"
-logoImage.Size = UDim2.fromOffset(44, 40)
-logoImage.Position = UDim2.fromOffset(12, 8)
-logoImage.BackgroundTransparency = 1
-logoImage.BorderSizePixel = 0
-logoImage.ScaleType = Enum.ScaleType.Fit
-logoImage.Visible = false
-logoImage.Parent = card
+local logoRingGlow = Instance.new("Frame")
+logoRingGlow.Size = UDim2.fromOffset(24, 24)
+logoRingGlow.Position = UDim2.fromOffset(9, 9)
+logoRingGlow.BackgroundTransparency = 1
+logoRingGlow.BorderSizePixel = 0
+logoRingGlow.Parent = logo
 
--- из строки вида «rbxassetid://123» или «123» достаём только цифры
-local function logoAssetId(value)
-	local id = tostring(value or ""):match("%d+")
-	return id
-end
+local logoRingGlowCorner = Instance.new("UICorner")
+logoRingGlowCorner.CornerRadius = UDim.new(1, 0)
+logoRingGlowCorner.Parent = logoRingGlow
 
-local function setLogoAsset(value)
-	local id = logoAssetId(value)
-	local has = id ~= nil and #id > 0
+local logoRingGlowStroke = Instance.new("UIStroke")
+logoRingGlowStroke.Color = Color3.fromRGB(255, 255, 255)
+logoRingGlowStroke.Transparency = 0.86
+logoRingGlowStroke.Thickness = 5
+logoRingGlowStroke.Parent = logoRingGlow
 
-	logoImage.Image = has and ("rbxassetid://" .. id) or ""
-	logoImage.Visible = has
+local logoRing = Instance.new("Frame")
+logoRing.Size = UDim2.fromOffset(22, 22)
+logoRing.Position = UDim2.fromOffset(10, 10)
+logoRing.BackgroundTransparency = 1
+logoRing.BorderSizePixel = 0
+logoRing.Parent = logo
 
-	for _, f in ipairs(logoTicks) do
-		f.Visible = not has
-	end
-end
+local logoRingCorner = Instance.new("UICorner")
+logoRingCorner.CornerRadius = UDim.new(1, 0)
+logoRingCorner.Parent = logoRing
 
-setLogoAsset(S.logoAsset)
+local logoRingStroke = Instance.new("UIStroke")
+logoRingStroke.Color = Color3.fromRGB(255, 255, 255)
+logoRingStroke.Transparency = 0.02
+logoRingStroke.Thickness = 2.4
+logoRingStroke.Parent = logoRing
+
+-- вырез справа превращает кольцо в «C»
+local logoCut = Instance.new("Frame")
+logoCut.Size = UDim2.fromOffset(11, 9)
+logoCut.Position = UDim2.fromOffset(25, 16.5)
+logoCut.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+logoCut.BackgroundTransparency = 0
+logoCut.BorderSizePixel = 0
+logoCut.Parent = logo
+
+local logoCutCorner = Instance.new("UICorner")
+logoCutCorner.CornerRadius = UDim.new(0, 3)
+logoCutCorner.Parent = logoCut
+
+-- золотая искра в вырезе
+local logoSpark = Instance.new("Frame")
+logoSpark.Size = UDim2.fromOffset(5, 5)
+logoSpark.Position = UDim2.fromOffset(28, 18.5)
+logoSpark.Rotation = 45
+logoSpark.BackgroundColor3 = Color3.fromRGB(255, 206, 126)
+logoSpark.BorderSizePixel = 0
+logoSpark.Parent = logo
+
+local logoSparkCorner = Instance.new("UICorner")
+logoSparkCorner.CornerRadius = UDim.new(0, 1)
+logoSparkCorner.Parent = logoSpark
+
+-- маленький блик сверху справа
+local logoGlint = Instance.new("Frame")
+logoGlint.Size = UDim2.fromOffset(3, 3)
+logoGlint.Position = UDim2.fromOffset(32, 6)
+logoGlint.Rotation = 45
+logoGlint.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+logoGlint.BackgroundTransparency = 0.15
+logoGlint.BorderSizePixel = 0
+logoGlint.Parent = logo
+
+local logoGlintCorner = Instance.new("UICorner")
+logoGlintCorner.CornerRadius = UDim.new(1, 0)
+logoGlintCorner.Parent = logoGlint
 
 local title = Instance.new("TextLabel")
 title.Size = UDim2.fromOffset(220, 18)
-title.Position = UDim2.fromOffset(66, 10)
+title.Position = UDim2.fromOffset(64, 9)
 title.BackgroundTransparency = 1
 title.Font = Enum.Font.GothamBlack
 title.TextSize = 16
@@ -4514,7 +4888,7 @@ title.Parent = card
 
 local subtitle = Instance.new("TextLabel")
 subtitle.Size = UDim2.fromOffset(240, 14)
-subtitle.Position = UDim2.fromOffset(67, 28)
+subtitle.Position = UDim2.fromOffset(65, 27)
 subtitle.BackgroundTransparency = 1
 subtitle.Font = Enum.Font.GothamMedium
 subtitle.TextSize = 9
@@ -4532,9 +4906,9 @@ end
 -- чип Insert
 local hint = Instance.new("TextLabel")
 hint.Size = UDim2.fromOffset(42, 21)
-hint.Position = UDim2.new(1, -60, 0, 14)
-hint.BackgroundColor3 = ROW_BG
-hint.BackgroundTransparency = 0.2
+hint.Position = UDim2.new(1, -58, 0, 14)
+hint.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+hint.BackgroundTransparency = 0.1
 hint.BorderSizePixel = 0
 hint.Font = Enum.Font.GothamBold
 hint.TextSize = 10
@@ -4544,12 +4918,12 @@ hint.ZIndex = 4
 hint.Parent = card
 
 local hintCorner = Instance.new("UICorner")
-hintCorner.CornerRadius = UDim.new(0, 7)
+hintCorner.CornerRadius = UDim.new(0, 5)
 hintCorner.Parent = hint
 
 local hintStroke = Instance.new("UIStroke")
-hintStroke.Color = ACCENT
-hintStroke.Transparency = 0.6
+hintStroke.Color = Color3.fromRGB(255, 255, 255)
+hintStroke.Transparency = 0.78
 hintStroke.Thickness = 1
 hintStroke.Parent = hint
 
@@ -4598,11 +4972,12 @@ UserInputService.InputEnded:Connect(function(input)
 	end
 end)
 
--- левая колонка-рейка: три отдельные панели с иконками, как в референсе
+-- ===================== ЛЕВЫЙ РЕЙЛ =====================
+
 local groupBar = Instance.new("Frame")
 groupBar.Name = "GroupRail"
-groupBar.Size = UDim2.new(0, 56, 1, -116)
-groupBar.Position = UDim2.fromOffset(12, 100)
+groupBar.Size = UDim2.new(0, 56, 1, -80)
+groupBar.Position = UDim2.fromOffset(12, 68)
 groupBar.BackgroundTransparency = 1
 groupBar.Parent = card
 
@@ -4615,52 +4990,265 @@ railStack.Parent = groupBar
 
 local railPanels = {}
 
-for i = 1, 3 do
-	local panel = Instance.new("Frame")
-	panel.Name = "RailPanel" .. i
-	panel.Size = UDim2.new(0, 56, 0, 0)
-	panel.AutomaticSize = Enum.AutomaticSize.Y
-	panel.BackgroundColor3 = PANEL
-	panel.BackgroundTransparency = 0.2
-	panel.BorderSizePixel = 0
-	panel.LayoutOrder = i
-	panel.Parent = groupBar
+-- один общий рейл: все 7 иконок в одной колонке, ровно друг под другом
+local railPanel = Instance.new("Frame")
+railPanel.Name = "RailPanel"
+railPanel.Size = UDim2.new(0, 56, 0, 0)
+railPanel.AutomaticSize = Enum.AutomaticSize.Y
+railPanel.BackgroundColor3 = Color3.fromRGB(13, 13, 19)
+railPanel.BackgroundTransparency = 0.12
+railPanel.BorderSizePixel = 0
+railPanel.LayoutOrder = 1
+railPanel.Parent = groupBar
 
-	local pc = Instance.new("UICorner")
-	pc.CornerRadius = UDim.new(0, 16)
-	pc.Parent = panel
+local railPanelCorner = Instance.new("UICorner")
+railPanelCorner.CornerRadius = UDim.new(0, 10)
+railPanelCorner.Parent = railPanel
 
-	local ps = Instance.new("UIStroke")
-	ps.Color = Color3.fromRGB(255, 255, 255)
-	ps.Transparency = 0.88
-	ps.Thickness = 1
-	ps.Parent = panel
+local railPanelStroke = Instance.new("UIStroke")
+railPanelStroke.Color = Color3.fromRGB(255, 255, 255)
+railPanelStroke.Transparency = 0.9
+railPanelStroke.Thickness = 1
+railPanelStroke.Parent = railPanel
 
-	local pad = Instance.new("UIPadding")
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
-	pad.Parent = panel
+local railPanelPad = Instance.new("UIPadding")
+railPanelPad.PaddingTop = UDim.new(0, 6)
+railPanelPad.PaddingBottom = UDim.new(0, 6)
+railPanelPad.Parent = railPanel
 
-	local list = Instance.new("UIListLayout")
-	list.FillDirection = Enum.FillDirection.Vertical
-	list.Padding = UDim.new(0, 6)
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	list.Parent = panel
+local railPanelList = Instance.new("UIListLayout")
+railPanelList.FillDirection = Enum.FillDirection.Vertical
+railPanelList.Padding = UDim.new(0, 5)
+railPanelList.SortOrder = Enum.SortOrder.LayoutOrder
+railPanelList.HorizontalAlignment = Enum.HorizontalAlignment.Center
+railPanelList.Parent = railPanel
 
-	railPanels[i] = panel
-end
+railPanels[1] = railPanel
+
+-- ===================== КОНТЕНТ =====================
+
+local content = Instance.new("Frame")
+content.Name = "Content"
+content.Size = UDim2.new(1, -80, 1, -58)
+content.Position = UDim2.fromOffset(80, 50)
+content.BackgroundTransparency = 1
+content.Parent = card
+
+-- Заголовок вкладки по центру + декоративные линии по бокам.
+local groupTitle = Instance.new("TextLabel")
+groupTitle.Size = UDim2.new(1, 0, 0, 20)
+groupTitle.BackgroundTransparency = 1
+groupTitle.Font = Enum.Font.GothamBold
+groupTitle.TextSize = 11
+groupTitle.TextColor3 = TEXT
+groupTitle.TextXAlignment = Enum.TextXAlignment.Center
+groupTitle.Text = "MOVEMENT"
+groupTitle.Parent = content
+
+local leftLine = Instance.new("Frame")
+leftLine.AnchorPoint = Vector2.new(0, 0.5)
+leftLine.Position = UDim2.new(0, 8, 0, 10)
+leftLine.Size = UDim2.new(0.5, -86, 0, 1)
+leftLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+leftLine.BackgroundTransparency = 0.78
+leftLine.BorderSizePixel = 0
+leftLine.Parent = content
+
+local rightLine = Instance.new("Frame")
+rightLine.AnchorPoint = Vector2.new(0, 0.5)
+rightLine.Position = UDim2.new(0.5, 78, 0, 10)
+rightLine.Size = UDim2.new(0.5, -86, 0, 1)
+rightLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+rightLine.BackgroundTransparency = 0.78
+rightLine.BorderSizePixel = 0
+rightLine.Parent = content
+
+-- маленькие косые штрихи у заголовка, как «крылья» на референсе
+local leftWing = Instance.new("Frame")
+leftWing.AnchorPoint = Vector2.new(1, 0.5)
+leftWing.Position = UDim2.new(0.5, -74, 0, 10)
+leftWing.Size = UDim2.fromOffset(7, 1)
+leftWing.Rotation = -38
+leftWing.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+leftWing.BackgroundTransparency = 0.7
+leftWing.BorderSizePixel = 0
+leftWing.Parent = content
+
+local rightWing = Instance.new("Frame")
+rightWing.AnchorPoint = Vector2.new(0, 0.5)
+rightWing.Position = UDim2.new(0.5, 74, 0, 10)
+rightWing.Size = UDim2.fromOffset(7, 1)
+rightWing.Rotation = -38
+rightWing.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+rightWing.BackgroundTransparency = 0.7
+rightWing.BorderSizePixel = 0
+rightWing.Parent = content
 
 local groups = {}
 local groupOrder = 0
 local activeGroup = nil
 local selectGroup
 
+local function makePage()
+	local page = Instance.new("ScrollingFrame")
+	page.Name = "Page"
+	page.Size = UDim2.new(1, 0, 1, -28)
+	page.Position = UDim2.fromOffset(0, 28)
+	page.BackgroundTransparency = 1
+	page.BorderSizePixel = 0
+	page.ScrollBarThickness = 2
+	page.ScrollBarImageColor3 = Color3.fromRGB(255, 255, 255)
+	page.ScrollBarImageTransparency = 0.55
+	page.ScrollingDirection = Enum.ScrollingDirection.Y
+	page.CanvasSize = UDim2.new(0, 0, 0, 0)
+	page.Visible = false
+	page.Parent = content
+
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.Size = UDim2.new(1, 0, 0, 0)
+	root.AutomaticSize = Enum.AutomaticSize.Y
+	root.BackgroundTransparency = 1
+	root.BorderSizePixel = 0
+	root.Parent = page
+
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Vertical
+	layout.Padding = UDim.new(0, 8)
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Parent = root
+
+	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+	end)
+
+	return page, root
+end
+
+-- ===================== ИКОНКИ РЕЙЛА =====================
+-- Иконки собраны из Frame'ов, а не из текста: одинаково выглядят в любом
+-- шрифте и не превращаются в квадратики, если символа нет в шрифте.
+
+local function iconPart(parent, w, h, x, y, rot, round)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Size = UDim2.fromOffset(w, h)
+	f.Position = UDim2.fromOffset(x, y)
+	f.Rotation = rot or 0
+	f.BackgroundColor3 = DIM
+	f.BorderSizePixel = 0
+	f.Parent = parent
+
+	if round then
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		c.Parent = f
+	end
+
+	return f
+end
+
+local function iconRing(parent, w, h, x, y, thickness)
+	local f = Instance.new("Frame")
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Size = UDim2.fromOffset(w, h)
+	f.Position = UDim2.fromOffset(x, y)
+	f.BackgroundTransparency = 1
+	f.BorderSizePixel = 0
+	f.Parent = parent
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(1, 0)
+	c.Parent = f
+
+	local s = Instance.new("UIStroke")
+	s.Color = DIM
+	s.Thickness = thickness or 1.5
+	s.Parent = f
+
+	return f, s
+end
+
+local function makeIcon(parent, key)
+	local canvas = Instance.new("Frame")
+	canvas.Size = UDim2.fromOffset(24, 24)
+	canvas.Position = UDim2.fromOffset(9, 9)
+	canvas.BackgroundTransparency = 1
+	canvas.Parent = parent
+
+	local parts = {}
+	local strokes = {}
+
+	local function bar(w, h, x, y, rot, round)
+		local f = iconPart(canvas, w, h, x, y, rot, round)
+		parts[#parts + 1] = f
+		return f
+	end
+
+	local function ring(w, h, x, y, thickness)
+		local f, s = iconRing(canvas, w, h, x, y, thickness)
+		strokes[#strokes + 1] = s
+		return f
+	end
+
+	if key == "MOVEMENT" then
+		-- стрелка движения + линии скорости
+		bar(11, 2, 13, 12, 0, true)
+		bar(6, 2, 17, 9.5, 45, true)
+		bar(6, 2, 17, 14.5, -45, true)
+		bar(4, 1.5, 5, 8, 0, true)
+		bar(3, 1.5, 6.5, 16, 0, true)
+	elseif key == "AIM" then
+		ring(14, 14, 12, 12, 1.5)
+		bar(3, 3, 12, 12, 0, true)
+		bar(1.5, 6, 12, 3, 0, true)
+		bar(1.5, 6, 12, 21, 0, true)
+		bar(6, 1.5, 3, 12, 0, true)
+		bar(6, 1.5, 21, 12, 0, true)
+	elseif key == "ESP" then
+		ring(20, 12, 12, 12, 1.5)
+		bar(4, 4, 12, 12, 0, true)
+	elseif key == "VISUALS" then
+		bar(2, 18, 12, 12, 0, true)
+		bar(18, 2, 12, 12, 0, true)
+		bar(2, 9, 5.5, 5.5, 45, true)
+		bar(2, 9, 18.5, 18.5, 45, true)
+	elseif key == "WORLD" then
+		ring(16, 16, 12, 12, 1.5)
+		bar(16, 1.5, 12, 12, 0, true)
+		bar(1.5, 16, 12, 12, 0, true)
+	elseif key == "PLAYER" then
+		ring(7, 7, 12, 6.5, 1.5)
+		bar(9, 9, 12, 17.5, 0, true)
+	elseif key == "SETTINGS" then
+		-- три ползунка: понятнее, чем шестерёнка
+		bar(14, 1.5, 12, 7, 0, true)
+		bar(14, 1.5, 12, 12, 0, true)
+		bar(14, 1.5, 12, 17, 0, true)
+		bar(4, 4, 8, 7, 0, true)
+		bar(4, 4, 16, 12, 0, true)
+		bar(4, 4, 11, 17, 0, true)
+	else
+		ring(13, 13, 12, 12, 1.5)
+		bar(4, 4, 12, 12, 0, true)
+	end
+
+	return function(color)
+		for _, f in ipairs(parts) do
+			f.BackgroundColor3 = color
+		end
+
+		for _, s in ipairs(strokes) do
+			s.Color = color
+		end
+	end
+end
+
 local function addGroup(key, icon, name, desc)
 	groupOrder = groupOrder + 1
 
 	local b = Instance.new("TextButton")
-	b.Size = UDim2.fromOffset(40, 40)
+	b.Size = UDim2.fromOffset(42, 42)
 	b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	b.BackgroundTransparency = 1
 	b.AutoButtonColor = false
@@ -4668,12 +5256,11 @@ local function addGroup(key, icon, name, desc)
 	b.Text = ""
 	b.LayoutOrder = groupOrder
 
-	-- 1-2 иконки в первой панели, 3-4 во второй, остальные в третьей
-	local panelIndex = math.min(3, math.floor((groupOrder - 1) / 2) + 1)
-	b.Parent = railPanels[panelIndex] or groupBar
+	-- все иконки в одном рейле, ровной колонкой
+	b.Parent = railPanels[1] or groupBar
 
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 12)
+	c.CornerRadius = UDim.new(0, 9)
 	c.Parent = b
 
 	local s = Instance.new("UIStroke")
@@ -4682,16 +5269,7 @@ local function addGroup(key, icon, name, desc)
 	s.Thickness = 1
 	s.Parent = b
 
-	-- в рейке только иконки: подписи остаются для тултипа/статуса
-	local ic = Instance.new("TextLabel")
-	ic.Size = UDim2.fromOffset(40, 40)
-	ic.Position = UDim2.fromOffset(0, 0)
-	ic.BackgroundTransparency = 1
-	ic.Font = Enum.Font.GothamMedium
-	ic.TextSize = 19
-	ic.TextColor3 = DIM
-	ic.Text = icon
-	ic.Parent = b
+	local iconPaint = makeIcon(b, key)
 
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.new(1, -34, 0, 15)
@@ -4718,20 +5296,33 @@ local function addGroup(key, icon, name, desc)
 	d.Text = desc
 	d.Parent = b
 
+	local page, root = makePage()
+
 	local entry = {
 		key = key,
 		title = name,
 		button = b,
 		stroke = s,
-		icon = ic,
+		iconPaint = iconPaint,
 		label = t,
 		desc = d,
-		subOrder = 0,
-		firstPage = nil,
-		lastPage = nil,
+		page = page,
+		root = root,
 	}
 
 	groups[key] = entry
+
+	b.MouseEnter:Connect(function()
+		if activeGroup ~= entry then
+			TweenService:Create(b, TweenInfo.new(0.14), { BackgroundTransparency = 0.86 }):Play()
+		end
+	end)
+
+	b.MouseLeave:Connect(function()
+		if activeGroup ~= entry then
+			TweenService:Create(b, TweenInfo.new(0.14), { BackgroundTransparency = 1 }):Play()
+		end
+	end)
 
 	b.MouseButton1Click:Connect(function()
 		if selectGroup then
@@ -4742,145 +5333,37 @@ local function addGroup(key, icon, name, desc)
 	return entry
 end
 
--- верхняя лента подразделов: иконка + название, как вкладки в референсе
-local pageBar = Instance.new("ScrollingFrame")
-pageBar.Name = "PageTabs"
-pageBar.Size = UDim2.new(1, -84, 0, 34)
-pageBar.Position = UDim2.fromOffset(76, 56)
-pageBar.BackgroundTransparency = 1
-pageBar.BorderSizePixel = 0
-pageBar.ScrollBarThickness = 0
-pageBar.ScrollingDirection = Enum.ScrollingDirection.X
-pageBar.CanvasSize = UDim2.new(0, 0, 0, 0)
-pageBar.ClipsDescendants = true
-pageBar.Parent = card
-
-local pageLayout = Instance.new("UIListLayout")
-pageLayout.FillDirection = Enum.FillDirection.Horizontal
-pageLayout.Padding = UDim.new(0, 4)
-pageLayout.SortOrder = Enum.SortOrder.LayoutOrder
-pageLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-pageLayout.Parent = pageBar
-
-pageLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-	pageBar.CanvasSize = UDim2.new(0, pageLayout.AbsoluteContentSize.X + 6, 0, 0)
-end)
-
-local tabList = pageBar
-local tabListLayout = pageLayout
-
--- область контента
-local content = Instance.new("Frame")
-content.Name = "Content"
-content.Size = UDim2.new(1, -92, 1, -100)
-content.Position = UDim2.fromOffset(76, 98)
-content.BackgroundTransparency = 1
-content.Parent = card
-
-local sectionTitle = Instance.new("TextLabel")
-sectionTitle.Size = UDim2.new(1, 0, 0, 22)
-sectionTitle.BackgroundTransparency = 1
-sectionTitle.Visible = false
-sectionTitle.Font = Enum.Font.GothamBold
-sectionTitle.TextSize = 15
-sectionTitle.TextColor3 = TEXT
-sectionTitle.TextXAlignment = Enum.TextXAlignment.Left
-sectionTitle.Text = ""
-sectionTitle.Parent = content
-
-local sectionLine = Instance.new("Frame")
-sectionLine.Size = UDim2.new(1, 0, 0, 1)
-sectionLine.Position = UDim2.fromOffset(0, 27)
-sectionLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-sectionLine.BackgroundTransparency = 0.9
-sectionLine.Visible = false
-sectionLine.BorderSizePixel = 0
-sectionLine.Parent = content
-
-local order = 0
-local function nextOrder()
-	order = order + 1
-	return order
-end
-
-local pages = {}
-local tabs = {}
-local currentPage = nil
-local currentTab = nil
-
-local function showPage(index)
-	local entry = pages[index]
-	if not entry then
-		return
-	end
-
-	for i, page in ipairs(pages) do
-		page.frame.Visible = (i == index)
-	end
-
-	for i, tab in ipairs(tabs) do
-		local on = (i == index)
-		tab.bar.BackgroundTransparency = on and 0 or 1
-		tab.icon.TextColor3 = on and ACCENT_SOFT or DIM
-		tab.label.TextColor3 = on and TEXT or DIM
-		tab.button.BackgroundTransparency = on and 0.1 or 1
-	end
-
-	currentPage = entry.frame
-	currentTab = entry
-
-	local g = entry.groupKey and groups[entry.groupKey]
-	sectionTitle.Text = (g and (g.title .. "  /  ") or "") .. entry.title
-	entry.frame.CanvasPosition = Vector2.zero
-end
-
-selectGroup = function(key, first)
+selectGroup = function(key)
 	local entry = groups[key]
 	if not entry then
 		return
 	end
 
 	activeGroup = entry
+	groupTitle.Text = entry.title
 
 	for k, g in pairs(groups) do
 		local on = (k == key)
-		g.button.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		g.button.BackgroundTransparency = on and 0 or 1
-		g.stroke.Color = Color3.fromRGB(255, 255, 255)
-		g.stroke.Transparency = on and 0 or 1
-		g.icon.TextColor3 = on and Color3.fromRGB(10, 10, 14) or DIM
+		g.stroke.Transparency = on and 0.35 or 1
+		g.iconPaint(on and Color3.fromRGB(10, 10, 14) or DIM)
 		g.label.TextColor3 = on and TEXT or DIM
 		g.desc.TextColor3 = DIM
-	end
-
-	for _, sub in ipairs(tabs) do
-		sub.button.Visible = (sub.groupKey == key)
-	end
-
-	local page = (first and entry.firstPage) or entry.lastPage or entry.firstPage
-	if page then
-		showPage(page)
+		g.page.Visible = on
 	end
 end
 
-local TAB_ICONS = {
-	["ПОГОДА"] = "☔",
-	["ЭФФЕКТЫ"] = "🌟",
-	["НОУКЛИП"] = "👻",
-	["АИМ"] = "🎯",
-	["ФРИКАМ"] = "🕊",
-	["ГРАФИКА"] = "✨",
-	["ЦВЕТ"] = "🎨",
-	["ESP"] = "👁",
-	["ИНФО"] = "📊",
-	["ДАХУД"] = "🔫",
-	["БИНДЫ"] = "⌨",
-	["ЭКРАН"] = "🖥",
-	["ДВИЖЕНИЕ"] = "🏃",
-	["ПРОФИЛЬ"] = "💾",
-	["ПОДСКАЗКА"] = "💡",
-	["СПЕКТЕЙТ"] = "👤",
-}
+-- ===================== СЕКЦИИ И СТРОКИ =====================
+
+local currentSection = nil
+local currentGrid = nil
+local currentPage = nil
+
+local order = 0
+local function nextOrder()
+	order = order + 1
+	return order
+end
 
 local function addSection(text, groupKey)
 	local label = (text == nil or text == "") and "ЕЩЁ" or text
@@ -4890,164 +5373,162 @@ local function addSection(text, groupKey)
 		return
 	end
 
-	owner.subOrder = (owner.subOrder or 0) + 1
-
-	local page = Instance.new("ScrollingFrame")
-	page.Size = UDim2.new(1, 0, 1, 0)
-	page.Position = UDim2.fromOffset(0, 0)
-	page.BackgroundTransparency = 1
-	page.BorderSizePixel = 0
-	page.ScrollBarThickness = 2
-	page.ScrollBarImageColor3 = ACCENT
-	page.ScrollBarImageTransparency = 0.5
-	page.CanvasSize = UDim2.new(0, 0, 0, 0)
-	page.ScrollingDirection = Enum.ScrollingDirection.Y
-	page.Visible = false
-	page.Parent = content
-
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = page
-
-	layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-		page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
-	end)
-
-	local index = #pages + 1
-
-	local len = (utf8 and utf8.len and utf8.len(label)) or math.floor(#label / 2)
-
-	local tabButton = Instance.new("TextButton")
-	tabButton.Size = UDim2.fromOffset(math.clamp(32 + len * 6, 56, 118), 30)
-	tabButton.BackgroundColor3 = ROW_BG
-	tabButton.BackgroundTransparency = 1
-	tabButton.AutoButtonColor = false
-	tabButton.BorderSizePixel = 0
-	tabButton.Text = ""
-	tabButton.LayoutOrder = owner.subOrder
-	tabButton.Visible = false
-	tabButton.Parent = tabList
-
-	local tabCorner = Instance.new("UICorner")
-	tabCorner.CornerRadius = UDim.new(0, 8)
-	tabCorner.Parent = tabButton
-
-	local tabStroke = Instance.new("UIStroke")
-	tabStroke.Color = Color3.fromRGB(255, 255, 255)
-	tabStroke.Transparency = 0.88
-	tabStroke.Thickness = 1
-	tabStroke.Parent = tabButton
-
-	local bar = Instance.new("Frame")
-	bar.Size = UDim2.new(1, -18, 0, 2)
-	bar.Position = UDim2.fromOffset(9, 27)
-	bar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	bar.BackgroundTransparency = 1
-	bar.BorderSizePixel = 0
-	bar.Parent = tabButton
-
-	local barCorner = Instance.new("UICorner")
-	barCorner.CornerRadius = UDim.new(1, 0)
-	barCorner.Parent = bar
-
-	local icon = Instance.new("TextLabel")
-	icon.Size = UDim2.fromOffset(20, 30)
-	icon.Position = UDim2.fromOffset(8, 0)
-	icon.BackgroundTransparency = 1
-	icon.Font = Enum.Font.GothamMedium
-	icon.TextSize = 13
-	icon.TextColor3 = DIM
-	icon.Text = TAB_ICONS[label] or "◆"
-	icon.Parent = tabButton
-
-	local tabLabel = Instance.new("TextLabel")
-	tabLabel.Size = UDim2.new(1, -34, 1, 0)
-	tabLabel.Position = UDim2.fromOffset(30, 0)
-	tabLabel.BackgroundTransparency = 1
-	tabLabel.Font = Enum.Font.GothamMedium
-	tabLabel.TextSize = 11
-	tabLabel.TextColor3 = DIM
-	tabLabel.TextXAlignment = Enum.TextXAlignment.Left
-	tabLabel.TextTruncate = Enum.TextTruncate.AtEnd
-	tabLabel.Text = label
-	tabLabel.Parent = tabButton
-
-	local tabEntry = {
-		button = tabButton,
-		bar = bar,
-		icon = icon,
-		label = tabLabel,
-		groupKey = owner.key,
-	}
-	table.insert(tabs, tabEntry)
-	table.insert(pages, { frame = page, title = label, groupKey = owner.key })
-
-	owner.firstPage = owner.firstPage or index
-	owner.lastPage = index
-
-	tabButton.MouseEnter:Connect(function()
-		if currentPage ~= page then
-			TweenService:Create(tabButton, TweenInfo.new(0.15), { BackgroundTransparency = 0.88 }):Play()
-		end
-	end)
-
-	tabButton.MouseLeave:Connect(function()
-		if currentPage ~= page then
-			TweenService:Create(tabButton, TweenInfo.new(0.15), { BackgroundTransparency = 1 }):Play()
-		end
-	end)
-
-	tabButton.MouseButton1Click:Connect(function()
-		showPage(index)
-	end)
-
-	currentPage = page
-
 	if not activeGroup then
 		selectGroup(owner.key)
-	elseif activeGroup.key == owner.key then
-		tabButton.Visible = true
 	end
+
+	-- блок секции: заголовок + сетка строк в 2 колонки
+	local block = Instance.new("Frame")
+	block.Name = "Section"
+	block.Size = UDim2.new(1, 0, 0, 0)
+	block.AutomaticSize = Enum.AutomaticSize.Y
+	block.BackgroundTransparency = 1
+	block.BorderSizePixel = 0
+	block.LayoutOrder = nextOrder()
+	block.Parent = owner.root
+
+	local blockLayout = Instance.new("UIListLayout")
+	blockLayout.FillDirection = Enum.FillDirection.Vertical
+	blockLayout.Padding = UDim.new(0, 6)
+	blockLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	blockLayout.Parent = block
+
+	local head = Instance.new("Frame")
+	head.Size = UDim2.new(1, 0, 0, 16)
+	head.BackgroundTransparency = 1
+	head.LayoutOrder = 1
+	head.Parent = block
+
+	local headLabel = Instance.new("TextLabel")
+	headLabel.Size = UDim2.new(0, 220, 1, 0)
+	headLabel.Position = UDim2.fromOffset(2, 0)
+	headLabel.BackgroundTransparency = 1
+	headLabel.Font = Enum.Font.GothamBold
+	headLabel.TextSize = 9
+	headLabel.TextColor3 = Color3.fromRGB(196, 200, 214)
+	headLabel.TextXAlignment = Enum.TextXAlignment.Left
+	headLabel.Text = label
+	headLabel.Parent = head
+
+	local headLine = Instance.new("Frame")
+	headLine.AnchorPoint = Vector2.new(0, 0.5)
+	headLine.Position = UDim2.new(0, 232, 0.5, 0)
+	headLine.Size = UDim2.new(1, -236, 0, 1)
+	headLine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	headLine.BackgroundTransparency = 0.88
+	headLine.BorderSizePixel = 0
+	headLine.Parent = head
+
+	currentSection = block
+	currentGrid = nil
+	currentPage = owner.page
 end
 
--- вспомогательная анимация подсветки строки
-local function bindHover(row)
+local function ensureGrid()
+	if not currentSection then
+		return nil
+	end
+
+	if currentGrid and currentGrid.Parent then
+		return currentGrid
+	end
+
+	local grid = Instance.new("Frame")
+	grid.Name = "Grid"
+	grid.Size = UDim2.new(1, 0, 0, 0)
+	grid.AutomaticSize = Enum.AutomaticSize.Y
+	grid.BackgroundTransparency = 1
+	grid.BorderSizePixel = 0
+	grid.LayoutOrder = nextOrder()
+	grid.Parent = currentSection
+
+	local layout = Instance.new("UIGridLayout")
+	layout.CellSize = UDim2.new(0.5, -5, 0, 34)
+	layout.CellPadding = UDim2.new(0, 10, 0, 6)
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.FillDirectionMaxCells = 2
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.StartCorner = Enum.StartCorner.TopLeft
+	layout.Parent = grid
+
+	currentGrid = grid
+	return grid
+end
+
+local function closeGrid()
+	currentGrid = nil
+end
+
+-- контейнер во всю ширину, чтобы заметки и статусы не ломали сетку
+local function addFull(parent)
+	local frame = Instance.new("Frame")
+	frame.Size = UDim2.new(1, 0, 0, 0)
+	frame.AutomaticSize = Enum.AutomaticSize.Y
+	frame.BackgroundTransparency = 1
+	frame.BorderSizePixel = 0
+	frame.LayoutOrder = nextOrder()
+	frame.Parent = currentSection
+
+	closeGrid()
+	return frame
+end
+
+local ROW_TRANS = 0.22
+
+local function styleRow(row)
+	row.BackgroundColor3 = ROW_BG
+	row.BackgroundTransparency = ROW_TRANS
+	row.BorderSizePixel = 0
+
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, 4)
+	c.Parent = row
+
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.fromRGB(255, 255, 255)
+	s.Transparency = 0.93
+	s.Thickness = 1
+	s.Parent = row
+
+	return s
+end
+
+local function bindHover(row, stroke)
 	row.MouseEnter:Connect(function()
-		TweenService:Create(row, TweenInfo.new(0.15), { BackgroundTransparency = 0.16 }):Play()
+		TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = 0.06 }):Play()
+		if stroke then
+			TweenService:Create(stroke, TweenInfo.new(0.12), { Transparency = 0.78 }):Play()
+		end
 	end)
 	row.MouseLeave:Connect(function()
-		TweenService:Create(row, TweenInfo.new(0.15), { BackgroundTransparency = 0.34 }):Play()
+		TweenService:Create(row, TweenInfo.new(0.12), { BackgroundTransparency = ROW_TRANS }):Play()
+		if stroke then
+			TweenService:Create(stroke, TweenInfo.new(0.12), { Transparency = 0.93 }):Play()
+		end
 	end)
 end
 
 local function addToggle(text, getValue, setValue)
+	local grid = ensureGrid()
+	if not grid then
+		return
+	end
+
 	local row = Instance.new("TextButton")
-	row.Size = UDim2.new(1, -4, 0, 38)
-	row.BackgroundColor3 = ROW_BG
-	row.BackgroundTransparency = 0.34
+	row.Size = UDim2.new(1, 0, 0, 34)
 	row.AutoButtonColor = false
-	row.BorderSizePixel = 0
 	row.Text = ""
 	row.LayoutOrder = nextOrder()
-	row.Parent = currentPage
+	row.Parent = grid
 
-	local rowCorner = Instance.new("UICorner")
-	rowCorner.CornerRadius = UDim.new(0, 10)
-	rowCorner.Parent = row
-
-	local rowStroke = Instance.new("UIStroke")
-	rowStroke.Color = Color3.fromRGB(255, 255, 255)
-	rowStroke.Transparency = 0.93
-	rowStroke.Thickness = 1
-	rowStroke.Parent = row
+	local stroke = styleRow(row)
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -76, 1, 0)
-	label.Position = UDim2.fromOffset(12, 0)
+	label.Size = UDim2.new(1, -62, 1, 0)
+	label.Position = UDim2.fromOffset(10, 0)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 13
+	label.TextSize = 11
 	label.TextColor3 = TEXT
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -5056,9 +5537,9 @@ local function addToggle(text, getValue, setValue)
 
 	local track = Instance.new("Frame")
 	track.AnchorPoint = Vector2.new(1, 0.5)
-	track.Position = UDim2.new(1, -10, 0.5, 0)
-	track.Size = UDim2.fromOffset(44, 22)
-	track.BackgroundColor3 = TRACK_OFF
+	track.Position = UDim2.new(1, -9, 0.5, 0)
+	track.Size = UDim2.fromOffset(34, 16)
+	track.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
 	track.BorderSizePixel = 0
 	track.Parent = row
 
@@ -5066,35 +5547,17 @@ local function addToggle(text, getValue, setValue)
 	trackCorner.CornerRadius = UDim.new(1, 0)
 	trackCorner.Parent = track
 
-	local trackFill = Instance.new("Frame")
-	trackFill.Size = UDim2.new(1, 0, 1, 0)
-	trackFill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	trackFill.BackgroundTransparency = 1
-	trackFill.BorderSizePixel = 0
-	trackFill.Parent = track
-
-	local trackFillCorner = Instance.new("UICorner")
-	trackFillCorner.CornerRadius = UDim.new(1, 0)
-	trackFillCorner.Parent = trackFill
-
-	local trackGradient = Instance.new("UIGradient")
-	trackGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 218, 230)),
-	})
-	trackGradient.Parent = trackFill
-
 	local trackStroke = Instance.new("UIStroke")
 	trackStroke.Color = Color3.fromRGB(255, 255, 255)
 	trackStroke.Thickness = 1
-	trackStroke.Transparency = 0.3
+	trackStroke.Transparency = 0.55
 	trackStroke.Parent = track
 
 	local knob = Instance.new("Frame")
 	knob.AnchorPoint = Vector2.new(0, 0.5)
-	knob.Size = UDim2.fromOffset(16, 16)
+	knob.Size = UDim2.fromOffset(11, 11)
 	knob.Position = UDim2.new(0, 3, 0.5, 0)
-	knob.BackgroundColor3 = Color3.fromRGB(140, 140, 170)
+	knob.BackgroundColor3 = Color3.fromRGB(132, 136, 152)
 	knob.BorderSizePixel = 0
 	knob.Parent = track
 
@@ -5104,26 +5567,25 @@ local function addToggle(text, getValue, setValue)
 
 	local function paint()
 		local on = getValue()
-		trackFill.BackgroundTransparency = on and 0 or 1
-		trackStroke.Color = on and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(80, 80, 94)
-		trackStroke.Transparency = on and 0.1 or 0.4
-		knob.BackgroundColor3 = on and Color3.fromRGB(10, 10, 16) or Color3.fromRGB(150, 154, 170)
+		track.BackgroundColor3 = on and ACCENT or Color3.fromRGB(38, 38, 48)
+		trackStroke.Transparency = on and 0.15 or 0.55
+		knob.BackgroundColor3 = on and BG or Color3.fromRGB(132, 136, 152)
 
 		local goal
 		if on then
-			goal = UDim2.new(1, -19, 0.5, 0)
+			goal = UDim2.new(1, -14, 0.5, 0)
 		else
 			goal = UDim2.new(0, 3, 0.5, 0)
 		end
 
 		TweenService:Create(
 			knob,
-			TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+			TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
 			{ Position = goal }
 		):Play()
 	end
 
-	bindHover(row)
+	bindHover(row, stroke)
 	paint()
 	table.insert(refreshers, paint)
 
@@ -5134,30 +5596,30 @@ local function addToggle(text, getValue, setValue)
 end
 
 local function addSlider(text, minValue, maxValue, suffix, getValue, setValue)
+	local grid = ensureGrid()
+	if not grid then
+		return
+	end
+
 	local holder = Instance.new("Frame")
-	holder.Size = UDim2.new(1, -4, 0, 52)
-	holder.BackgroundColor3 = ROW_BG
-	holder.BackgroundTransparency = 0.34
-	holder.BorderSizePixel = 0
+	holder.Size = UDim2.new(1, 0, 0, 34)
 	holder.LayoutOrder = nextOrder()
-	holder.Parent = currentPage
+	holder.Parent = grid
 
-	local holderCorner = Instance.new("UICorner")
-	holderCorner.CornerRadius = UDim.new(0, 10)
-	holderCorner.Parent = holder
-
-	local holderStroke = Instance.new("UIStroke")
-	holderStroke.Color = Color3.fromRGB(255, 255, 255)
-	holderStroke.Transparency = 0.93
-	holderStroke.Thickness = 1
-	holderStroke.Parent = holder
+	local stroke = styleRow(holder)
+	local hover = Instance.new("TextButton")
+	hover.Size = UDim2.fromScale(1, 1)
+	hover.BackgroundTransparency = 1
+	hover.Text = ""
+	hover.AutoButtonColor = false
+	hover.Parent = holder
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -120, 0, 18)
-	label.Position = UDim2.fromOffset(12, 4)
+	label.Size = UDim2.new(1, -86, 0, 16)
+	label.Position = UDim2.fromOffset(10, 3)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 13
+	label.TextSize = 11
 	label.TextColor3 = TEXT
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -5165,20 +5627,20 @@ local function addSlider(text, minValue, maxValue, suffix, getValue, setValue)
 	label.Parent = holder
 
 	local valueLabel = Instance.new("TextLabel")
-	valueLabel.Size = UDim2.fromOffset(84, 18)
-	valueLabel.Position = UDim2.new(1, -96, 0, 4)
+	valueLabel.Size = UDim2.fromOffset(64, 16)
+	valueLabel.Position = UDim2.new(1, -72, 0, 3)
 	valueLabel.BackgroundTransparency = 1
 	valueLabel.Font = Enum.Font.GothamBold
-	valueLabel.TextSize = 12
+	valueLabel.TextSize = 10
 	valueLabel.TextColor3 = ACCENT_SOFT
 	valueLabel.TextXAlignment = Enum.TextXAlignment.Right
 	valueLabel.Text = ""
 	valueLabel.Parent = holder
 
 	local track = Instance.new("TextButton")
-	track.Size = UDim2.new(1, -24, 0, 7)
-	track.Position = UDim2.fromOffset(12, 32)
-	track.BackgroundColor3 = TRACK_OFF
+	track.Size = UDim2.new(1, -20, 0, 4)
+	track.Position = UDim2.fromOffset(10, 25)
+	track.BackgroundColor3 = Color3.fromRGB(38, 38, 48)
 	track.BorderSizePixel = 0
 	track.AutoButtonColor = false
 	track.Text = ""
@@ -5190,7 +5652,7 @@ local function addSlider(text, minValue, maxValue, suffix, getValue, setValue)
 
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.new(0, 0, 1, 0)
-	fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	fill.BackgroundColor3 = ACCENT
 	fill.BorderSizePixel = 0
 	fill.Parent = track
 
@@ -5198,16 +5660,9 @@ local function addSlider(text, minValue, maxValue, suffix, getValue, setValue)
 	fillCorner.CornerRadius = UDim.new(1, 0)
 	fillCorner.Parent = fill
 
-	local fillGradient = Instance.new("UIGradient")
-	fillGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 218, 230)),
-	})
-	fillGradient.Parent = fill
-
 	local knob = Instance.new("Frame")
 	knob.AnchorPoint = Vector2.new(0.5, 0.5)
-	knob.Size = UDim2.fromOffset(14, 14)
+	knob.Size = UDim2.fromOffset(8, 8)
 	knob.Position = UDim2.new(0, 0, 0.5, 0)
 	knob.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	knob.BorderSizePixel = 0
@@ -5263,154 +5718,175 @@ local function addSlider(text, minValue, maxValue, suffix, getValue, setValue)
 		end
 	end)
 
+	bindHover(hover, stroke)
 	paint()
 	table.insert(refreshers, paint)
 end
 
--- контейнер для динамического списка (игроки): высота считается сама
 local function addList()
 	local frame = Instance.new("Frame")
-	frame.Size = UDim2.new(1, -6, 0, 0)
+	frame.Size = UDim2.new(1, 0, 0, 0)
 	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundTransparency = 1
 	frame.BorderSizePixel = 0
 	frame.LayoutOrder = nextOrder()
-	frame.Parent = currentPage
+	frame.Parent = currentSection
 
 	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 3)
+	layout.Padding = UDim.new(0, 4)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
 
+	closeGrid()
 	return frame
 end
 
 local function addButton(text, onClick)
+	local grid = ensureGrid()
+	if not grid then
+		return
+	end
+
 	local row = Instance.new("TextButton")
-	row.Size = UDim2.new(1, -4, 0, 36)
-	row.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	row.Size = UDim2.new(1, 0, 0, 34)
+	row.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+	row.BackgroundTransparency = 0.05
 	row.AutoButtonColor = false
 	row.BorderSizePixel = 0
 	row.Text = ""
 	row.LayoutOrder = nextOrder()
-	row.Parent = currentPage
+	row.Parent = grid
 
 	local rowCorner = Instance.new("UICorner")
-	rowCorner.CornerRadius = UDim.new(0, 9)
+	rowCorner.CornerRadius = UDim.new(0, 4)
 	rowCorner.Parent = row
 
-	local gradient = Instance.new("UIGradient")
-	gradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(212, 216, 228)),
-	})
-	gradient.Rotation = 15
-	gradient.Parent = row
+	local rowStroke = Instance.new("UIStroke")
+	rowStroke.Color = Color3.fromRGB(255, 255, 255)
+	rowStroke.Transparency = 0.8
+	rowStroke.Thickness = 1
+	rowStroke.Parent = row
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -20, 1, 0)
-	label.Position = UDim2.fromOffset(10, 0)
+	label.Size = UDim2.new(1, -16, 1, 0)
+	label.Position = UDim2.fromOffset(8, 0)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamBold
-	label.TextSize = 13
-	label.TextColor3 = Color3.fromRGB(14, 12, 22)
+	label.TextSize = 10
+	label.TextColor3 = TEXT
 	label.TextXAlignment = Enum.TextXAlignment.Center
 	label.Text = text
 	label.Parent = row
 
 	row.MouseEnter:Connect(function()
-		TweenService:Create(row, TweenInfo.new(0.15), { Size = UDim2.new(1, -4, 0, 38) }):Play()
+		TweenService:Create(row, TweenInfo.new(0.12), {
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0,
+		}):Play()
+		label.TextColor3 = Color3.fromRGB(12, 12, 18)
 	end)
+
 	row.MouseLeave:Connect(function()
-		TweenService:Create(row, TweenInfo.new(0.15), { Size = UDim2.new(1, -4, 0, 36) }):Play()
+		TweenService:Create(row, TweenInfo.new(0.12), {
+			BackgroundColor3 = Color3.fromRGB(24, 24, 32),
+			BackgroundTransparency = 0.05,
+		}):Play()
+		label.TextColor3 = TEXT
 	end)
 
 	row.MouseButton1Click:Connect(onClick)
 end
 
 local function addPresetRow(items)
+	local grid = ensureGrid()
+	if not grid then
+		return
+	end
+
 	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, -4, 0, 30)
+	row.Size = UDim2.new(1, 0, 0, 34)
 	row.BackgroundTransparency = 1
 	row.LayoutOrder = nextOrder()
-	row.Parent = currentPage
+	row.Parent = grid
 
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, 4)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.Parent = row
 
 	local width = 1 / math.max(#items, 1)
 
 	for i, item in ipairs(items) do
 		local b = Instance.new("TextButton")
-		b.Size = UDim2.new(width, -6, 1, 0)
+		b.Size = UDim2.new(width, -5, 0, 26)
 		b.LayoutOrder = i
 		b.BackgroundColor3 = ROW_BG
+		b.BackgroundTransparency = ROW_TRANS
 		b.AutoButtonColor = false
 		b.BorderSizePixel = 0
 		b.Font = Enum.Font.GothamMedium
-		b.TextSize = 11
+		b.TextSize = 9
 		b.TextColor3 = TEXT
 		b.TextTruncate = Enum.TextTruncate.AtEnd
 		b.Text = item.text
 		b.Parent = row
 
 		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 8)
+		c.CornerRadius = UDim.new(0, 4)
 		c.Parent = b
 
 		local s = Instance.new("UIStroke")
 		s.Color = Color3.fromRGB(255, 255, 255)
-		s.Transparency = 0.82
+		s.Transparency = 0.9
 		s.Thickness = 1
 		s.Parent = b
 
 		b.MouseEnter:Connect(function()
-			TweenService:Create(b, TweenInfo.new(0.15), { BackgroundTransparency = 0.15 }):Play()
-			TweenService:Create(s, TweenInfo.new(0.15), { Transparency = 0.5 }):Play()
+			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundTransparency = 0.02 }):Play()
+			TweenService:Create(s, TweenInfo.new(0.12), { Transparency = 0.6 }):Play()
 		end)
 		b.MouseLeave:Connect(function()
-			TweenService:Create(b, TweenInfo.new(0.15), { BackgroundTransparency = 0.34 }):Play()
-			TweenService:Create(s, TweenInfo.new(0.15), { Transparency = 0.82 }):Play()
+			TweenService:Create(b, TweenInfo.new(0.12), { BackgroundTransparency = ROW_TRANS }):Play()
+			TweenService:Create(s, TweenInfo.new(0.12), { Transparency = 0.9 }):Play()
 		end)
 
 		b.MouseButton1Click:Connect(function()
 			pcall(item.onClick)
-			b.BackgroundColor3 = ACCENT
-			TweenService:Create(b, TweenInfo.new(0.3), { BackgroundColor3 = ROW_BG }):Play()
+			b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			b.TextColor3 = Color3.fromRGB(12, 12, 18)
+			task.delay(0.16, function()
+				if b.Parent then
+					b.BackgroundColor3 = ROW_BG
+					b.TextColor3 = TEXT
+				end
+			end)
 		end)
 	end
 end
 
 local function addKeybind(text, getText, onClick)
+	local grid = ensureGrid()
+	if not grid then
+		return
+	end
+
 	local row = Instance.new("TextButton")
-	row.Size = UDim2.new(1, -4, 0, 34)
-	row.BackgroundColor3 = ROW_BG
-	row.BackgroundTransparency = 0.34
+	row.Size = UDim2.new(1, 0, 0, 34)
 	row.AutoButtonColor = false
-	row.BorderSizePixel = 0
 	row.Text = ""
 	row.LayoutOrder = nextOrder()
-	row.Parent = currentPage
+	row.Parent = grid
 
-	local rowCorner = Instance.new("UICorner")
-	rowCorner.CornerRadius = UDim.new(0, 10)
-	rowCorner.Parent = row
-
-	local rowStroke = Instance.new("UIStroke")
-	rowStroke.Color = Color3.fromRGB(255, 255, 255)
-	rowStroke.Transparency = 0.93
-	rowStroke.Thickness = 1
-	rowStroke.Parent = row
+	local stroke = styleRow(row)
 
 	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, -112, 1, 0)
-	label.Position = UDim2.fromOffset(12, 0)
+	label.Size = UDim2.new(1, -94, 1, 0)
+	label.Position = UDim2.fromOffset(10, 0)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 13
+	label.TextSize = 11
 	label.TextColor3 = TEXT
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextTruncate = Enum.TextTruncate.AtEnd
@@ -5419,21 +5895,27 @@ local function addKeybind(text, getText, onClick)
 
 	local keyBox = Instance.new("Frame")
 	keyBox.AnchorPoint = Vector2.new(1, 0.5)
-	keyBox.Position = UDim2.new(1, -10, 0.5, 0)
-	keyBox.Size = UDim2.fromOffset(92, 22)
-	keyBox.BackgroundColor3 = TRACK_OFF
+	keyBox.Position = UDim2.new(1, -9, 0.5, 0)
+	keyBox.Size = UDim2.fromOffset(76, 20)
+	keyBox.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 	keyBox.BorderSizePixel = 0
 	keyBox.Parent = row
 
 	local keyCorner = Instance.new("UICorner")
-	keyCorner.CornerRadius = UDim.new(0, 6)
+	keyCorner.CornerRadius = UDim.new(0, 4)
 	keyCorner.Parent = keyBox
+
+	local keyStroke = Instance.new("UIStroke")
+	keyStroke.Color = Color3.fromRGB(255, 255, 255)
+	keyStroke.Thickness = 1
+	keyStroke.Transparency = 0.88
+	keyStroke.Parent = keyBox
 
 	local keyLabel = Instance.new("TextLabel")
 	keyLabel.Size = UDim2.fromScale(1, 1)
 	keyLabel.BackgroundTransparency = 1
 	keyLabel.Font = Enum.Font.GothamMedium
-	keyLabel.TextSize = 11
+	keyLabel.TextSize = 9
 	keyLabel.TextColor3 = ACCENT_SOFT
 	keyLabel.Text = ""
 	keyLabel.Parent = keyBox
@@ -5442,11 +5924,11 @@ local function addKeybind(text, getText, onClick)
 		local t = getText()
 		local listening = (t == "нажми клавишу")
 		keyLabel.Text = t
-		keyBox.BackgroundColor3 = listening and ACCENT or TRACK_OFF
+		keyBox.BackgroundColor3 = listening and ACCENT or Color3.fromRGB(32, 32, 42)
 		keyLabel.TextColor3 = listening and Color3.fromRGB(10, 10, 16) or ACCENT_SOFT
 	end
 
-	bindHover(row)
+	bindHover(row, stroke)
 	paint()
 
 	row.MouseButton1Click:Connect(function()
@@ -5458,18 +5940,22 @@ local function addKeybind(text, getText, onClick)
 end
 
 local function addNote(text)
+	if not currentSection then
+		return
+	end
+
 	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, -4, 0, 0)
+	row.Size = UDim2.new(1, 0, 0, 0)
 	row.AutomaticSize = Enum.AutomaticSize.Y
 	row.BackgroundTransparency = 1
 	row.LayoutOrder = nextOrder()
-	row.Parent = currentPage
+	row.Parent = currentSection
 
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingLeft = UDim.new(0, 10)
 	pad.PaddingRight = UDim.new(0, 8)
-	pad.PaddingTop = UDim.new(0, 4)
-	pad.PaddingBottom = UDim.new(0, 4)
+	pad.PaddingTop = UDim.new(0, 2)
+	pad.PaddingBottom = UDim.new(0, 2)
 	pad.Parent = row
 
 	local label = Instance.new("TextLabel")
@@ -5477,43 +5963,55 @@ local function addNote(text)
 	label.AutomaticSize = Enum.AutomaticSize.Y
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 11
+	label.TextSize = 10
 	label.TextColor3 = DIM
 	label.TextWrapped = true
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextYAlignment = Enum.TextYAlignment.Top
 	label.Text = text
 	label.Parent = row
+
+	closeGrid()
 end
 
 local function addDivider()
+	if not currentSection then
+		return
+	end
+
 	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, -12, 0, 10)
+	row.Size = UDim2.new(1, 0, 0, 9)
 	row.BackgroundTransparency = 1
 	row.LayoutOrder = nextOrder()
-	row.Parent = currentPage
+	row.Parent = currentSection
 
 	local line = Instance.new("Frame")
 	line.AnchorPoint = Vector2.new(0, 0.5)
-	line.Position = UDim2.new(0, 0, 0.5, 0)
-	line.Size = UDim2.new(1, 0, 0, 1)
+	line.Position = UDim2.new(0, 2, 0.5, 0)
+	line.Size = UDim2.new(1, -4, 0, 1)
 	line.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	line.BackgroundTransparency = 0.92
+	line.BackgroundTransparency = 0.9
 	line.BorderSizePixel = 0
 	line.Parent = row
+
+	closeGrid()
 end
 
 local function addDiag()
+	if not currentSection then
+		return { root = nil, label = nil }
+	end
+
 	local holder = Instance.new("Frame")
-	holder.Size = UDim2.new(1, -4, 0, 92)
+	holder.Size = UDim2.new(1, 0, 0, 92)
 	holder.BackgroundColor3 = PANEL
-	holder.BackgroundTransparency = 0.2
+	holder.BackgroundTransparency = 0.15
 	holder.LayoutOrder = nextOrder()
 	holder.Visible = false
-	holder.Parent = currentPage
+	holder.Parent = currentSection
 
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 8)
+	c.CornerRadius = UDim.new(0, 4)
 	c.Parent = holder
 
 	local s = Instance.new("UIStroke")
@@ -5535,39 +6033,49 @@ local function addDiag()
 	label.Text = ""
 	label.Parent = holder
 
+	closeGrid()
 	return { root = holder, label = label }
 end
 
 local function addStatus()
+	if not currentSection then
+		return nil
+	end
+
 	local holder = Instance.new("Frame")
-	holder.Size = UDim2.new(1, -4, 0, 18)
+	holder.Size = UDim2.new(1, 0, 0, 16)
 	holder.BackgroundTransparency = 1
 	holder.LayoutOrder = nextOrder()
-	holder.Parent = currentPage
+	holder.Parent = currentSection
 
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.new(1, -20, 1, 0)
-	label.Position = UDim2.fromOffset(12, 0)
+	label.Position = UDim2.fromOffset(10, 0)
 	label.BackgroundTransparency = 1
 	label.Font = Enum.Font.Code
-	label.TextSize = 10
+	label.TextSize = 9
 	label.TextColor3 = DIM
 	label.TextXAlignment = Enum.TextXAlignment.Left
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	label.Text = ""
 	label.Parent = holder
 
+	closeGrid()
 	return label
 end
 
 local function addTextBox(placeholder, getValue, setValue, height)
+	if not currentSection then
+		return nil
+	end
+
 	local box = Instance.new("TextBox")
-	box.Size = UDim2.new(1, -4, 0, height or 34)
+	box.Size = UDim2.new(1, 0, 0, height or 34)
 	box.BackgroundColor3 = ROW_BG
-	box.BackgroundTransparency = 0.15
+	box.BackgroundTransparency = 0.12
 	box.BorderSizePixel = 0
 	box.Font = Enum.Font.Gotham
-	box.TextSize = 12
+	box.TextSize = 11
 	box.TextColor3 = TEXT
 	box.PlaceholderText = placeholder
 	box.PlaceholderColor3 = DIM
@@ -5578,24 +6086,29 @@ local function addTextBox(placeholder, getValue, setValue, height)
 	box.MultiLine = (height or 0) > 40
 	box.ClearTextOnFocus = false
 	box.LayoutOrder = nextOrder()
-	box.Parent = currentPage
+	box.Parent = currentSection
 
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 8)
+	c.CornerRadius = UDim.new(0, 4)
 	c.Parent = box
+
+	local s = Instance.new("UIStroke")
+	s.Color = Color3.fromRGB(255, 255, 255)
+	s.Transparency = 0.9
+	s.Thickness = 1
+	s.Parent = box
 
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 10)
 	pad.PaddingRight = UDim.new(0, 10)
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 7)
+	pad.PaddingBottom = UDim.new(0, 7)
 	pad.Parent = box
 
 	box.FocusLost:Connect(function()
 		setValue(box.Text)
 	end)
 
-	-- сброс профиля возвращает и текст в поле
 	refreshers[#refreshers + 1] = function()
 		if not box:IsFocused() then
 			local now = getValue()
@@ -5605,52 +6118,65 @@ local function addTextBox(placeholder, getValue, setValue, height)
 		end
 	end
 
+	closeGrid()
 	return box
 end
 
 -- открытие/закрытие меню
 local menuOpen = true
 
-local function setMenuOpen(open)
+function setMenuOpen(open)
 	menuOpen = open
 	window.Visible = open
 	S.menuOpen = open
 
+	if menuButton then
+		menuButton.Visible = not open
+	end
+
 	if open then
-		windowScale.Scale = 0.94
+		windowScale.Scale = baseScale * 0.94
 		TweenService:Create(
 			windowScale,
 			TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
-			{ Scale = 1 }
+			{ Scale = baseScale }
 		):Play()
 	end
 end
 
-	return {
-		window = window,
-		card = card,
-		topGradient = topGradient,
-		strokeGradient = strokeGradient,
-		setMenuOpen = setMenuOpen,
-		toggleMenu = function()
-			setMenuOpen(not menuOpen)
-		end,
-		addSection = addSection,
-		addToggle = addToggle,
-		addSlider = addSlider,
-		addButton = addButton,
-		addList = addList,
-		addPresetRow = addPresetRow,
-		addNote = addNote,
-		addDivider = addDivider,
-		addStatus = addStatus,
-		addTextBox = addTextBox,
-		addDiag = addDiag,
-		addKeybind = addKeybind,
-		addGroup = addGroup,
-		selectGroup = selectGroup,
-		setMode = setMode,
-	}
+-- при повороте телефона / смене окна пересчитываем масштаб
+pcall(function()
+	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		baseScale = fitScale()
+		windowScale.Scale = baseScale
+	end)
+end)
+
+return {
+	window = window,
+	card = card,
+	topGradient = topGradient,
+	strokeGradient = strokeGradient,
+	setMenuOpen = setMenuOpen,
+	toggleMenu = function()
+		setMenuOpen(not menuOpen)
+	end,
+	addSection = addSection,
+	addToggle = addToggle,
+	addSlider = addSlider,
+	addButton = addButton,
+	addList = addList,
+	addPresetRow = addPresetRow,
+	addNote = addNote,
+	addDivider = addDivider,
+	addStatus = addStatus,
+	addTextBox = addTextBox,
+	addDiag = addDiag,
+	addKeybind = addKeybind,
+	addGroup = addGroup,
+	selectGroup = selectGroup,
+	setMode = setMode,
+}
 end)()
 
 local window = UI.window
@@ -6076,101 +6602,12 @@ local function tint()
 	return S.warpColor or Color3.fromRGB(150, 216, 255)
 end
 
--- Экранный прицел клик-варпа: появляется вместе с режимом и показывает,
--- что ПКМ телепортирует. В мире при этом едет объёмная рамка.
-local crossGui = nil
-local crossTicks = {}
-local crossDot = nil
-local crossLabel = nil
-
-local function clearCross()
-	if crossGui then
-		crossGui:Destroy()
-		crossGui = nil
-	end
-
-	crossTicks = {}
-	crossDot = nil
-	crossLabel = nil
-end
-
-local function ensureCross()
-	if crossGui and crossGui.Parent then
-		return
-	end
-
-	local g = Instance.new("ScreenGui")
-	g.Name = "CastClickWarpCross"
-	g.ResetOnSpawn = false
-	g.IgnoreGuiInset = true
-	g.DisplayOrder = 97
-	g.Parent = guiParent
-	crossGui = g
-
-	crossDot = Instance.new("Frame")
-	crossDot.AnchorPoint = Vector2.new(0.5, 0.5)
-	crossDot.Position = UDim2.fromScale(0.5, 0.5)
-	crossDot.Size = UDim2.fromOffset(4, 4)
-	crossDot.BackgroundColor3 = tint()
-	crossDot.BorderSizePixel = 0
-	crossDot.Parent = g
-
-	local dotCorner = Instance.new("UICorner")
-	dotCorner.CornerRadius = UDim.new(1, 0)
-	dotCorner.Parent = crossDot
-
-	local marks = {
-		{ 0, -14, 2, 8 },
-		{ 0, 14, 2, 8 },
-		{ -14, 0, 8, 2 },
-		{ 14, 0, 8, 2 },
-	}
-
-	for i = 1, #marks do
-		local m = marks[i]
-		local t = Instance.new("Frame")
-		t.AnchorPoint = Vector2.new(0.5, 0.5)
-		t.Position = UDim2.new(0.5, m[1], 0.5, m[2])
-		t.Size = UDim2.fromOffset(m[3], m[4])
-		t.BackgroundColor3 = tint()
-		t.BackgroundTransparency = 0.15
-		t.BorderSizePixel = 0
-		t.Parent = g
-		crossTicks[i] = t
-	end
-
-	crossLabel = Instance.new("TextLabel")
-	crossLabel.AnchorPoint = Vector2.new(0.5, 0)
-	crossLabel.Position = UDim2.new(0.5, 0, 0.5, 26)
-	crossLabel.Size = UDim2.fromOffset(220, 16)
-	crossLabel.BackgroundTransparency = 1
-	crossLabel.Font = Enum.Font.GothamMedium
-	crossLabel.TextSize = 12
-	crossLabel.TextColor3 = tint()
-	crossLabel.TextTransparency = 0.15
-	crossLabel.Text = "ПКМ — телепорт"
-	crossLabel.Parent = g
-end
-
-local function paintCross()
-	local col = tint()
-
-	if crossDot then
-		crossDot.BackgroundColor3 = col
-	end
-
-	if crossLabel then
-		crossLabel.TextColor3 = col
-	end
-
-	for i = 1, #crossTicks do
-		crossTicks[i].BackgroundColor3 = col
-	end
-end
-
 local function clear()
 	if holder then
 		pcall(function()
+			for _, child in ipairs(holder:GetChildren()) do
+				child:Destroy()
+			end
 			holder:Destroy()
 		end)
 	end
@@ -6361,6 +6798,18 @@ local function setColor(c)
 	end
 end
 
+-- Единая точка включения/выключения: гасит 3D-рамку.
+local function setEnabled(on)
+	on = on and true or false
+	S.clickWarp = on
+
+	if not on then
+		clear()
+	end
+
+	return on
+end
+
 -- ПКМ в режиме клик-варпа = телепорт в точку под прицелом.
 UserInputService.InputBegan:Connect(function(input, processed)
 	if processed or not S.clickWarp or S.menuOpen then
@@ -6381,8 +6830,10 @@ return {
 	update = update,
 	warp = warp,
 	setColor = setColor,
-	refresh = clear,
-	clearCross = clearCross,
+	setEnabled = setEnabled,
+	refresh = function()
+		clear()
+	end,
 }
 end)()
 
@@ -6666,7 +7117,7 @@ end)()
 
 -- ===================== АИМ (ВИДИМЫЙ) =====================
 --
--- Это НЕ silent aim: лучи и выстрелы не подменяются, наводка видна целиком.
+-- Лучи и выстрелы не подменяются: наводка видна целиком.
 -- Настоящая мышь двигается через mousemoverel — камера игры сама плавно
 -- доворачивается, и видно, как прицел уезжает на цель. Если раннер не даёт
 -- mousemoverel, остаётся прямое вращение Camera.CFrame (уже без сглаживания:
@@ -6694,8 +7145,6 @@ local aim = {
 
 local statusLabel = nil
 local targetHighlight = nil
-local silent -- заполняется ниже, после поиска цели
-local silentPass = false
 
 local mouseMoveRel = mousemoverel or (getgenv and getgenv().mousemoverel)
 local mouseClick = mouse1click or (getgenv and getgenv().mouse1click)
@@ -6741,17 +7190,15 @@ local function updateStatus()
 		return
 	end
 
-	local name = (aim.targetChar and aim.targetChar.Name)
-		or (silent and silent.char and silent.char.Name)
-		or "нет цели"
+	local name = (aim.targetChar and aim.targetChar.Name) or "нет цели"
 
-	if not aim.enabled and not (silent and silent.enabled) then
+	if not aim.enabled then
 		statusLabel.Text = "аим: выкл"
 		statusLabel.TextColor3 = DIM
 		return
 	end
 
-	if aim.enabled and not (silent and silent.enabled) and (S.menuOpen or S.freecam) then
+	if S.menuOpen or S.freecam then
 		statusLabel.Text = "аим: ВКЛ · ждёт закрытия меню"
 		statusLabel.TextColor3 = DIM
 		return
@@ -6759,7 +7206,7 @@ local function updateStatus()
 
 	-- Видимый аим без «Работать без ЛКМ» включается только на зажатой кнопке.
 	-- Раньше это было не видно, и казалось, что аим сломался.
-	if aim.enabled and not (silent and silent.enabled) and not S.aimAlways and not touchOnly then
+	if not S.aimAlways and not touchOnly then
 		local held = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
 			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 
@@ -6771,18 +7218,8 @@ local function updateStatus()
 	end
 
 	local mode = useMouseAim() and "мышь · видно" or "камера · видно"
-	local parts = {}
 
-	if aim.enabled then
-		parts[#parts + 1] = mode
-	end
-	if silent and silent.enabled then
-		parts[#parts + 1] = S.silentHooks
-			and (S.silentStealth and "САЙЛЕНТ · стелс" or "САЙЛЕНТ · хуки")
-			or (S.silentAssist and "САЙЛЕНТ · ассист" or "САЙЛЕНТ · снап")
-	end
-
-	statusLabel.Text = "аим: ВКЛ · " .. table.concat(parts, " + ") .. " · цель: " .. name
+	statusLabel.Text = "аим: ВКЛ · " .. mode .. " · цель: " .. name
 	statusLabel.TextColor3 = ACCENT
 end
 
@@ -6837,13 +7274,8 @@ local function isClear(origin, targetPos, tChar, selfChar, cam)
 	params.FilterDescendantsInstances = ignore
 
 	local ok, hit = pcall(function()
-		silentPass = true
-		local r = Workspace:Raycast(origin, targetPos - origin, params)
-		silentPass = false
-		return r
+		return Workspace:Raycast(origin, targetPos - origin, params)
 	end)
-
-	silentPass = false
 
 	if ok and hit and hit.Instance then
 		return false
@@ -7091,438 +7523,6 @@ end
 
 local lastSearch = 0
 
--- ===================== САЙЛЕНТ АИМ =====================
---
--- Два метода:
---   * СНАП (по умолчанию, без хуков) — на выстрел камера на пару кадров
---     доводится на цель; выстрел уходит точно, метаметоды не трогаются.
---     Пока зажата ЛКМ — камера едет за целью, отпустил — вернулась.
---   * ХУКИ — перехватываются лучи, которыми игра считает попадание
---     (Raycast / FindPartOnRay* / ScreenPointToRay / ViewportPointToRay,
---     а также mouse.Hit / mouse.Target / mouse.UnitRay) и подменяются на
---     луч «камера → цель». Камера не двигается вообще, но этот метод
---     античиты умеют ловить.
---
--- Работает не в каждой игре: если сервер сам считает попадание по своим
--- данным (позиция игрока + направление из камеры сервера), клиентский
--- сайлент не поможет ни в одном режиме.
-
-silent = {
-	enabled = false,
-	fov = 90,
-	distance = 600,
-	hold = true,
-	pos = nil,
-	char = nil,
-	part = nil,
-	lastSearch = 0,
-	hits = 0,
-}
-
--- Снап камеры (режим без хуков): на выстрел камера на пару кадров
--- доводится на цель, выстрел уходит точно, потом игра сама возвращает
--- камеру (её yaw/pitch мы не трогаем). Никаких подмен метаметодов.
-local snapUntil = 0
-local snapPos = nil
-local snapLast = 0
-
-local silentHooked = false
-local silentIndexHooked = false
-
-local function silentSync()
-	silent.fov = S.silentFov or 90
-	silent.distance = S.silentDistance or 600
-end
-
-local function silentStep()
-	if not silent.enabled then
-		if silent.pos or silent.char then
-			silent.pos, silent.char, silent.part = nil, nil, nil
-		end
-		CAST_SILENT.pos, CAST_SILENT.part, CAST_SILENT.char = nil, nil, nil
-		return
-	end
-
-	-- «только при зажатой кнопке»: считаем здесь, а не в хуке — лишний
-	-- namecall из хука не нужен.
-	if S.silentHold then
-		silent.hold = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-			or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-	else
-		silent.hold = true
-	end
-
-	local now = os.clock()
-	if now - silent.lastSearch < 0.04 then
-		return
-	end
-	silent.lastSearch = now
-
-	local cam = Workspace.CurrentCamera
-	if not cam then
-		silent.pos, silent.char, silent.part = nil, nil, nil
-		CAST_SILENT.pos, CAST_SILENT.part, CAST_SILENT.char = nil, nil, nil
-		return
-	end
-
-	local pos, char, part = findTarget(cam.CFrame.Position, silent.fov, silent.distance)
-	if not pos then
-		silent.pos, silent.char, silent.part = nil, nil, nil
-		CAST_SILENT.pos, CAST_SILENT.part, CAST_SILENT.char = nil, nil, nil
-		return
-	end
-
-	local lead = (S.aimPredict or 0) / 100
-	if lead > 0 and part and part.Parent then
-		pos = pos + part.AssemblyLinearVelocity * lead
-	end
-
-	silent.pos, silent.char, silent.part = pos, char, part
-	CAST_SILENT.pos, CAST_SILENT.part, CAST_SILENT.char = pos, part, char
-end
-
--- Снап-выстрел: камера на мгновение смотрит в цель. Вызывается на ЛКМ
--- и на тач, когда включён режим без хуков.
-local function snapFire()
-	if not silent.enabled or S.silentHooks or S.silentAssist or S.freecam or not silent.pos then
-		return
-	end
-
-	local cam = Workspace.CurrentCamera
-	if not cam then
-		return
-	end
-
-	local now = os.clock()
-	if now - snapLast < 0.03 then
-		return
-	end
-
-	snapLast = now
-	snapPos = silent.pos
-	snapUntil = now + math.clamp(S.snapHoldMs or 70, 16, 300) / 1000
-end
-
--- Держим снап включённым пару кадров, чтобы успел уйти не только первый
--- выстрел (очередь/дробовик). Пока зажата ЛКМ — камера едет за целью,
--- иначе после первых кадров игра возвращает камеру обратно.
-local function snapUpdate()
-	if not silent.enabled or S.silentHooks or S.silentAssist then
-		snapUntil = 0
-		return
-	end
-
-	local now = os.clock()
-	local holding = S.snapContinuous
-		and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-
-	if not holding and now >= snapUntil then
-		snapUntil = 0
-		return
-	end
-
-	local cam = Workspace.CurrentCamera
-	local target = silent.pos or snapPos
-
-	if not (cam and target) then
-		return
-	end
-
-	cam.CFrame = CFrame.lookAt(cam.CFrame.Position, target)
-
-	if holding then
-		snapUntil = now + 0.12
-	end
-end
-
-
-local function silentDir(origin, magnitude)
-	local t = silent.pos
-	if not t then
-		return nil
-	end
-
-	local d = t - origin
-	if d.Magnitude < 2 then
-		return nil
-	end
-
-	return d.Unit * (magnitude or d.Magnitude)
-end
-
--- Похож ли луч на выстрел из камеры (а не на проверку стен и т.п.).
--- Раньше origin требовался строго у камеры (20 studs) и dot > 0.9 —
--- половина выстрелов не перехватывалась. Теперь допускаем луч из головы/
--- оружия и заметно более широкий конус.
-local function isAimRay(origin, dir)
-	if not silent.pos then
-		return false
-	end
-
-	local cam = Workspace.CurrentCamera
-	if not cam then
-		return false
-	end
-	if dir.Magnitude < 0.001 then
-		return false
-	end
-
-	local near = (origin - cam.CFrame.Position).Magnitude <= 60
-
-	if not near then
-		local char = player.Character
-		local head = char and char:FindFirstChild("Head")
-
-		near = head ~= nil and (origin - head.Position).Magnitude <= 10
-	end
-
-	if not near then
-		return false
-	end
-
-	-- если луч уже смотрит ровно в цель — это точно выстрел
-	local toTarget = silent.pos - origin
-
-	if toTarget.Magnitude > 0.5 and dir.Unit:Dot(toTarget.Unit) > 0.985 then
-		return true
-	end
-
-	return dir.Unit:Dot(cam.CFrame.LookVector) > 0.55
-end
-
-local silentWhy = ""
-
-local function makeNamecallHook(callOld)
-	return function(self, ...)
-		if silent.enabled and S.silentHooks and not S.silentStealth and silent.hold and silent.pos and not silentPass and not CAST_SILENT.pass then
-			local method = getnamecallmethod()
-			local ours = false
-
-			if type(checkcaller) == "function" then
-				ours = checkcaller()
-			end
-
-			if not ours then
-				if method == "Raycast" then
-					local origin, dir = ...
-
-					if typeof(origin) == "Vector3" and typeof(dir) == "Vector3" and isAimRay(origin, dir) then
-						local nd = silentDir(origin, dir.Magnitude)
-						if nd then
-							silent.hits = (silent.hits or 0) + 1
-							return callOld(self, origin, nd, select(3, ...))
-						end
-					end
-				elseif method == "FindPartOnRay" or method == "FindPartOnRayWithIgnoreList" or method == "FindPartOnRayWithWhitelist" then
-					local ray = ...
-
-					if typeof(ray) == "Ray" and isAimRay(ray.Origin, ray.Direction) then
-						local nd = silentDir(ray.Origin, ray.Direction.Magnitude)
-						if nd then
-							silent.hits = (silent.hits or 0) + 1
-							return callOld(self, Ray.new(ray.Origin, nd), select(2, ...))
-						end
-					end
-				elseif method == "ScreenPointToRay" or method == "ViewportPointToRay" then
-					local x, y = ...
-
-					if typeof(self) == "Instance" and self.ClassName == "Camera"
-						and type(x) == "number" and type(y) == "number" then
-						local vp = self.ViewportSize
-						-- игры берут точку по центру (прицел) или по курсору.
-						-- Берём широкую центральную зону: 35% экрана в каждую сторону.
-						local near = math.abs(x - vp.X * 0.5) <= vp.X * 0.35
-							and math.abs(y - vp.Y * 0.5) <= vp.Y * 0.35
-
-						if near then
-							local nd = silentDir(self.CFrame.Position, 1000)
-							if nd then
-								silent.hits = (silent.hits or 0) + 1
-								return Ray.new(self.CFrame.Position, nd)
-							end
-						end
-					end
-				end
-			end
-		end
-
-		return callOld(self, ...)
-	end
-end
-
--- __namecall через hookmetamethod, а если его нет/запретили — ручная
--- подмена метаметода через getrawmetatable.
-local function installNamecall()
-	local err = nil
-	local ok = false
-
-	if type(hookmetamethod) == "function" then
-		ok, err = pcall(function()
-			local old
-			local hook = makeNamecallHook(function(self, ...)
-				return old(self, ...)
-			end)
-
-			if type(newcclosure) == "function" then
-				hook = newcclosure(hook)
-			end
-
-			old = hookmetamethod(game, "__namecall", hook)
-		end)
-	end
-
-	if not ok and type(getrawmetatable) == "function" then
-		ok, err = pcall(function()
-			local mt = getrawmetatable(game)
-			if type(mt) ~= "table" then
-				error("no raw metatable")
-			end
-
-			local old = rawget(mt, "__namecall")
-			if type(old) ~= "function" and type(old) ~= "userdata" then
-				error("no __namecall in metatable")
-			end
-
-			local hook = makeNamecallHook(function(self, ...)
-				return old(self, ...)
-			end)
-
-			if type(newcclosure) == "function" then
-				hook = newcclosure(hook)
-			end
-
-			if type(setreadonly) == "function" then
-				setreadonly(mt, false)
-			end
-
-			mt.__namecall = hook
-
-			if type(setreadonly) == "function" then
-				setreadonly(mt, true)
-			end
-		end)
-	end
-
-	if not ok then
-		silentWhy = err and tostring(err) or "нет hookmetamethod и getrawmetatable"
-	end
-
-	return ok
-end
-
-local function installIndexHook()
-	local function make(callOld)
-		return function(self, key)
-			if silent.enabled and S.silentHooks and silent.hold and silent.pos and not silentPass and not CAST_SILENT.pass then
-				if key == "Hit" or key == "Target" or key == "UnitRay" or key == "Ray" then
-					local okCls, cls = pcall(callOld, self, "ClassName")
-					if okCls and cls == "Mouse" then
-						silent.hits = (silent.hits or 0) + 1
-
-						if key == "Hit" then
-							return CFrame.new(silent.pos)
-						elseif key == "Target" then
-							return silent.part
-						end
-
-						local cam = Workspace.CurrentCamera
-						if cam then
-							local nd = silentDir(cam.CFrame.Position, 1000)
-							if nd then
-								return Ray.new(cam.CFrame.Position, nd)
-							end
-						end
-					end
-				end
-			end
-
-			return callOld(self, key)
-		end
-	end
-
-	local ok = pcall(function()
-		if type(hookmetamethod) == "function" then
-			local old
-			local hook = make(function(self, ...)
-				return old(self, ...)
-			end)
-
-			if type(newcclosure) == "function" then
-				hook = newcclosure(hook)
-			end
-
-			old = hookmetamethod(game, "__index", hook)
-			return
-		end
-
-		if type(getrawmetatable) == "function" then
-			local mt = getrawmetatable(game)
-			local old = rawget(mt, "__index")
-			if type(old) ~= "function" and type(old) ~= "userdata" then
-				error("no __index in metatable")
-			end
-
-			local hook = make(function(self, ...)
-				return old(self, ...)
-			end)
-
-			if type(newcclosure) == "function" then
-				hook = newcclosure(hook)
-			end
-
-			if type(setreadonly) == "function" then
-				setreadonly(mt, false)
-			end
-
-			mt.__index = hook
-
-			if type(setreadonly) == "function" then
-				setreadonly(mt, true)
-			end
-		end
-	end)
-
-	return ok
-end
-
-local function installSilent()
-	local needNamecall = not S.silentStealth
-
-	if needNamecall and silentHooked then
-		return true
-	end
-
-	if not needNamecall and silentIndexHooked then
-		return true
-	end
-
-	if needNamecall then
-		if type(getnamecallmethod) ~= "function" then
-			silentWhy = "экзекьютор без getnamecallmethod"
-			return false
-		end
-
-		if not installNamecall() then
-			return false
-		end
-
-		silentHooked = true
-	end
-
-	-- __index нужен в обоих режимах: в стелсе он основной, в обычном —
-	-- добивает mouse.Hit/mouse.Target, если игра берёт точку оттуда.
-	if not silentIndexHooked then
-		if installIndexHook() then
-			silentIndexHooked = true
-		elseif not needNamecall then
-			silentWhy = "экзекьютор не дал хук __index"
-			return false
-		end
-	end
-
-	return true
-end
-
 local function isAiming()
 	if not aim.enabled then
 		return false
@@ -7541,23 +7541,6 @@ local function isAiming()
 	return UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 end
 
-local function canAssistAim(cam)
-	if not (silent.enabled and S.silentAssist and not S.silentHooks and silent.pos) then
-		return false
-	end
-	if S.menuOpen or S.freecam or S.invisActive or not cam then
-		return false
-	end
-
-	local d = silent.pos - cam.CFrame.Position
-
-	if d.Magnitude < 1 then
-		return false
-	end
-
-	return d.Unit:Dot(cam.CFrame.LookVector) >= math.cos(math.rad((S.assistFov or 40) * 0.5))
-end
-
 local function aimStepImpl(dt)
 	local cam = Workspace.CurrentCamera
 	if not cam then
@@ -7567,20 +7550,7 @@ local function aimStepImpl(dt)
 	local now = os.clock()
 	local pos
 
-	-- выстрел/прицеливание сейчас? ЛКМ или ПКМ, либо постоянный режим
-	local firing = S.aimAlways or touchOnly
-		or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-		or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-
-	-- «обычный» аим: цель берём у сайлента, но доводим камеру плавно,
-	-- как обычный аим — выстрел летит по настоящему прицелу, а не по
-	-- подменённому лучу. Метаметоды не трогаются.
-	local assistAim = canAssistAim(cam) and (not S.assistOnlyFire or firing)
-
-	if assistAim then
-		pos = silent.pos
-		aim.targetChar = silent.char
-	elseif isAiming() then
+	if isAiming() then
 		if now - lastSearch >= 0.06 then
 			lastSearch = now
 			local p, char, part = findTarget(cam.CFrame.Position)
@@ -7604,7 +7574,7 @@ local function aimStepImpl(dt)
 	local lead = (S.aimPredict or 0) / 100
 
 	if lead > 0 then
-		local part = assistAim and silent.part or aim.targetPart
+		local part = aim.targetPart
 		if part and part.Parent then
 			pos = pos + part.AssemblyLinearVelocity * lead
 		end
@@ -7628,8 +7598,7 @@ local function aimStepImpl(dt)
 	local k = 1 - math.exp(-smooth * (dt or 0.016))
 
 	-- шаг ограничен: за один кадр прицел не телепортируется.
-	-- у ассиста шаг мягче — движение выглядит как обычная наводка.
-	local stepLimit = assistAim and 80 or 170
+	local stepLimit = 170
 	local stepX = math.clamp(dx * k, -stepLimit, stepLimit)
 	local stepY = math.clamp(dy * k, -stepLimit, stepLimit)
 
@@ -7733,7 +7702,7 @@ local function aimStep(dt)
 end
 
 local function updateTick(dt)
-	if not aim.enabled and not silent.enabled then
+	if not aim.enabled then
 		if targetHighlight and targetHighlight.Enabled then
 			refreshHighlight(nil)
 		end
@@ -7746,7 +7715,7 @@ local function updateTick(dt)
 	end
 	statusTick = 0
 
-	if not aim.targetChar and not silent.char then
+	if not aim.targetChar then
 		local cam = Workspace.CurrentCamera
 		if cam then
 			local _, char = findTarget(cam.CFrame.Position)
@@ -7754,7 +7723,7 @@ local function updateTick(dt)
 		end
 	end
 
-	refreshHighlight(silent.char or aim.targetChar)
+	refreshHighlight(aim.targetChar)
 	updateStatus()
 end
 
@@ -7787,7 +7756,6 @@ local function syncSettings()
 	aim.npc = S.aimNpc and true or false
 
 	rebuildPartNames()
-	silentSync()
 
 	lastSearch = 0
 	pointCache = setmetatable({}, { __mode = "k" })
@@ -7809,81 +7777,6 @@ local function setEnabled(on)
 	updateStatus()
 end
 
-local function setSilent(on)
-	silent.enabled = on and true or false
-	S.silent = silent.enabled
-
-	if silent.enabled then
-		silentSync()
-		silent.lastSearch = 0
-		silent.hits = 0
-
-		-- Хуки ставим ТОЛЬКО в режиме «хуки». По умолчанию работает снап
-		-- камеры: он не трогает метаметоды и античит его не видит.
-		if S.silentHooks then
-			if not installSilent() then
-				silent.enabled = false
-				S.silent = false
-
-				local why = silentWhy ~= "" and silentWhy or "хуки недоступны"
-
-				if statusLabel then
-					statusLabel.Text = "сайлент: не включился — " .. why
-					statusLabel.TextColor3 = Color3.fromRGB(255, 150, 150)
-				end
-
-				warn("CastDLC: сайлент аим не включился — " .. why)
-
-				if type(notify) == "function" then
-					pcall(notify, "CastDLC: сайлент не включился — " .. why)
-				end
-
-				return false
-			end
-		end
-	else
-		silent.pos, silent.char, silent.part = nil, nil, nil
-		CAST_SILENT.pos, CAST_SILENT.part, CAST_SILENT.char = nil, nil, nil
-		snapUntil = 0
-	end
-
-	updateStatus()
-	return silent.enabled
-end
-
--- Переключение метода сайлента. Если сайлент уже включён — перезапускаем
--- его в новом режиме.
-local function setHooksMode(on)
-	S.silentHooks = on and true or false
-
-	-- режимы взаимоисключающие: хуки держат камеру на месте,
-	-- ассист её двигает
-	if S.silentHooks then
-		S.silentAssist = false
-	end
-
-	if silent.enabled then
-		setSilent(false)
-		setSilent(true)
-	end
-
-	updateStatus()
-end
-
--- Стелс: отключаем __namecall-хук. Он остаётся висеть в памяти (снять его
--- нельзя), но код в нём сразу выходит, поэтому namecallinstance не видит
--- подмены. Основным становится __index (mouse.Hit / Target / UnitRay).
-local function setStealth(on)
-	S.silentStealth = on and true or false
-
-	if silent.enabled and S.silentHooks then
-		setSilent(false)
-		setSilent(true)
-	end
-
-	updateStatus()
-end
-
 pcall(syncSettings)
 
 -- Доворот камеры — после камеры игры (Camera = 200), иначе кадр отрисуется
@@ -7896,48 +7789,10 @@ if not bound then
 	RunService.RenderStepped:Connect(aimStep)
 end
 
--- Снап-выстрел: ловим ЛКМ/тач ДО того, как игра обработает выстрел,
--- и на пару кадров доводим камеру на цель. Без хуков.
-UserInputService.InputBegan:Connect(function(input, processed)
-	if processed or S.menuOpen then
-		return
-	end
-
-	if input.UserInputType == Enum.UserInputType.MouseButton1
-		or input.UserInputType == Enum.UserInputType.Touch then
-		snapFire()
-	end
-end)
-
--- Держим снап после камеры игры (201), иначе она перезапишет доводку
--- раньше, чем уйдёт очередь/дробовик.
-pcall(function()
-	RunService:UnbindFromRenderStep("CastSnapStep")
-end)
-
-local snapBound = pcall(function()
-	RunService:BindToRenderStep("CastSnapStep", 201, snapUpdate)
-end)
-
-if not snapBound then
-	RunService.RenderStepped:Connect(snapUpdate)
-end
-
 return {
 	aim = aim,
-	silent = silent,
 	setEnabled = setEnabled,
-	setSilent = setSilent,
-	setHooksMode = setHooksMode,
-	setStealth = setStealth,
-	getSilentReason = function()
-		return silentWhy
-	end,
 	syncSettings = syncSettings,
-	silentSync = silentSync,
-	silentTick = silentStep,
-	snapFire = snapFire,
-	snapUpdate = snapUpdate,
 	updateStatus = updateStatus,
 	updateTick = updateTick,
 	refreshHighlight = refreshHighlight,
@@ -8128,7 +7983,7 @@ local function setEnabled(on)
 	if on then
 		if not (root and hum) then
 			state.enabled = false
-			setStatus("ИНВИЗ: нет персонажа", Color3.fromRGB(255, 140, 140))
+			setStatus("INVISIBLE: нет персонажа", Color3.fromRGB(255, 140, 140))
 			return false
 		end
 
@@ -8150,7 +8005,7 @@ local function setEnabled(on)
 		end
 
 		root.Anchored = true
-		setStatus("ФРИКАМ: тело уведено · высота " .. math.floor(state.height), ACCENT)
+		setStatus("INVISIBLE: тело уведено · высота " .. math.floor(state.height), ACCENT)
 	else
 		if not state.enabled then
 			return false
@@ -8159,7 +8014,7 @@ local function setEnabled(on)
 		state.enabled = false
 		S.invisActive = false
 		restore()
-		setStatus("ФРИКАМ: выключен", Color3.fromRGB(150, 150, 150))
+		setStatus("INVISIBLE: выключен", Color3.fromRGB(150, 150, 150))
 	end
 
 	return state.enabled
@@ -8205,7 +8060,7 @@ end
 -- фрикам выключается, камера возвращается к персонажу.
 local function spawnHere()
 	if not state.enabled then
-		setStatus("ФРИКАМ: сначала включи режим", Color3.fromRGB(255, 140, 140))
+		setStatus("INVISIBLE: сначала включи режим", Color3.fromRGB(255, 140, 140))
 		return false
 	end
 
@@ -8223,13 +8078,8 @@ local function spawnHere()
 	params.IgnoreWater = true
 
 	local okHit, hit = pcall(function()
-		CAST_SILENT.pass = true
-		local r = Workspace:Raycast(cam.CFrame.Position, Vector3.new(0, -500, 0), params)
-		CAST_SILENT.pass = false
-		return r
+		return Workspace:Raycast(cam.CFrame.Position, Vector3.new(0, -500, 0), params)
 	end)
-
-	CAST_SILENT.pass = false
 
 	if okHit and hit then
 		pos = hit.Position + Vector3.new(0, 3.2, 0)
@@ -8240,7 +8090,7 @@ local function spawnHere()
 
 	-- restore() поставит тело в state.pos и вернёт обычную камеру
 	setEnabled(false)
-	setStatus("ФРИКАМ: заспавнился у камеры", ACCENT)
+	setStatus("INVISIBLE: заспавнился у камеры", ACCENT)
 	return true
 end
 
@@ -8324,31 +8174,6 @@ local function update(dt)
 	local firing = state.returnOnAction and lmb
 	local bursting = state.returnOnAction and (now < state.burstUntil or firing)
 	local target = bursting and shootTarget() or (state.pos + Vector3.new(0, state.height, 0))
-
-	-- Сайлент-ассист в инвизе: камера наша, поэтому доводим её сами.
-	-- Иначе aimStep крутил бы «мёртвую» камеру, и выстрел уходил бы мимо.
-	if not S.freecam and CAST_SILENT.pos then
-		local eye = state.pos + Vector3.new(0, 2.5, 0)
-		local d = CAST_SILENT.pos - eye
-
-		if d.Magnitude > 1 then
-			local wantYaw = math.atan2(-d.X, -d.Z)
-			local wantPitch = math.asin(math.clamp(d.Unit.Y, -1, 1))
-
-			if S.silentAssist and (not S.assistOnlyFire or lmb) then
-				-- плавно, как обычная наводка
-				local k = 1 - math.exp(-math.clamp(S.aimSmooth or 14, 4, 24) * (dt or 0.016))
-				local dy = (wantYaw - state.yaw + math.pi) % (math.pi * 2) - math.pi
-
-				state.yaw = state.yaw + dy * k
-				state.pitch = state.pitch + (wantPitch - state.pitch) * k
-			elseif silent.enabled and not S.silentAssist and lmb then
-				-- снап: на выстрел камера сразу на цели
-				state.yaw = wantYaw
-				state.pitch = wantPitch
-			end
-		end
-	end
 
 	-- держим персонажа в безопасной точке. Во время выстрела снимаем
 	-- Anchored: иначе клиент не репликует позицию на сервер и пули
@@ -8465,45 +8290,63 @@ return {
 }
 end)()
 
--- ===================== ЛЁГКИЙ БАЙПАСС АНТИЧИТА =====================
+-- ===================== БАЙПАСС · АНТИ-ТЕЛЕПОРТ =====================
 --
--- Честно ограниченный клиентский байпасс. Он не отменяет серверные
--- телепорты и кики, не подменяет физику и не трогает данные игры.
+-- Два слоя, оба выключаются:
+--   1) АНТИ-ТЕЛЕПОРТ (всегда без хуков) — запоминает безопасную точку,
+--      а если персонажа резко сдвинуло больше порога, возвращает его
+--      назад и гасит скорость. Именно это держит тело в ноуклипе/фрикаме.
+--   2) БЛОКИРОВКА РЕПОРТОВ (по желанию) — старый режим: хук __namecall
+--      глушит исходящие вызовы на ремоуты с anticheat / detect / report /
+--      ban / kick в имени и считает, сколько репортов не ушло. Хук
+--      заметен для namecallinstance, поэтому по умолчанию ВЫКЛЮЧЕН.
 --
--- Что делает:
---   1) глушит исходящие FireServer / InvokeServer на ремоуты, в имени или
---      пути которых есть anticheat / detect / flag / report / ban / kick / ...;
---   2) блокирует локальный Player:Kick (серверный кик всё равно придёт);
---   3) во фрикаме возвращает тело к камере, если античит его увёл.
---
--- Всё выключается тумблерами. Байпасс ставит __namecall-хук, поэтому
--- namecallinstance может его заметить — это осознанный компромисс.
+-- Серверный телепорт или кик это не отменяет — из клиента невозможно.
+-- Счётчики и последнее событие видны в HUD справа сверху.
 
 local BYPASS = (function()
 
 local state = {
 	enabled = false,
-	reports = S.bypassReports ~= false,
-	restore = S.bypassRestore ~= false,
+	anchor = S.bypassAnchor ~= false,
+	threshold = S.bypassThreshold or 80,
+	restored = 0,
 	blocked = 0,
 	kicks = 0,
-	restored = 0,
+	lastBlocked = 0,
+	lastEvent = "",
+	lastEventAt = 0,
+	hookOn = S.bypassReports == true,
+	hooked = false,
 	why = "",
 }
 
 local statusLabel = nil
-local oldNamecall = nil
-local hooked = false
-local inHook = false
 local lastStatus = 0
+local safeCF = nil
+local safeChar = nil
+local cooldownUntil = 0
 
--- слова, по которым узнаём античит-ремоуты
+local function setStatus(text, color)
+	if statusLabel then
+		statusLabel.Text = text
+		statusLabel.TextColor3 = color or ACCENT
+	end
+end
+
+local function noteEvent(text)
+	state.lastEvent = text
+	state.lastEventAt = os.clock()
+end
+
+-- ===================== СТАРЫЙ БЛОК РЕПОРТОВ =====================
+-- Возвращён по просьбе: считает и глушит античит-вызовы. Работает
+-- только когда включён отдельный тумблер «Блокировать репорты».
+
 local KEYS = {
 	"anticheat",
 	"anti-cheat",
-	"anticheats",
 	"detect",
-	"detection",
 	"flag",
 	"report",
 	"violation",
@@ -8515,15 +8358,9 @@ local KEYS = {
 	"hack",
 }
 
--- кэш вердиктов по инстансу, чтобы не собирать путь на каждый вызов
 local verdict = setmetatable({}, { __mode = "k" })
-
-local function setStatus(text, color)
-	if statusLabel then
-		statusLabel.Text = text
-		statusLabel.TextColor3 = color or ACCENT
-	end
-end
+local oldNamecall = nil
+local inHook = false
 
 local function remotePath(obj)
 	local names = {}
@@ -8535,7 +8372,6 @@ local function remotePath(obj)
 		end
 
 		local name = node.Name
-
 		if type(name) ~= "string" then
 			break
 		end
@@ -8568,39 +8404,8 @@ local function isAnticheatRemote(obj)
 	return hit
 end
 
-local function shouldBlock(self, method)
-	-- локальный Player:Kick — единственное, что можно заблокировать
-	if method == "Kick" and state.reports then
-		if typeof(self) == "Instance" and self:IsA("Player") then
-			state.kicks = state.kicks + 1
-			return true
-		end
-
-		return false
-	end
-
-	-- репорты/флаги на античит-ремоуты
-	if state.reports then
-		if typeof(self) == "Instance"
-			and (self:IsA("RemoteEvent") or self:IsA("RemoteFunction"))
-			and isAnticheatRemote(self)
-		then
-			state.blocked = state.blocked + 1
-			return true
-		end
-	end
-
-	return false
-end
-
--- Хук висит на каждом namecall, поэтому сначала быстрый отсев: нас
--- интересуют только FireServer / InvokeServer / Kick. Всё остальное
--- сразу уходит в оригинал без единого лишнего вызова.
---
--- inHook защищает от рекурсии: внутри проверки мы сами делаем namecall
--- (self:IsA, node.Parent), и без флага хук зациклился бы на себе.
 local function hookNamecall(self, ...)
-	if not state.enabled or inHook then
+	if not state.enabled or not state.hookOn or inHook then
 		return oldNamecall(self, ...)
 	end
 
@@ -8614,28 +8419,53 @@ local function hookNamecall(self, ...)
 		return oldNamecall(self, ...)
 	end
 
-	-- вызовы из нашего же скрипта не трогаем
+	-- вызовы нашего же скрипта не трогаем
 	if type(checkcaller) == "function" then
-		local ok, oursCall = pcall(checkcaller)
+		local ok, ours = pcall(checkcaller)
 
-		if ok and oursCall then
+		if ok and ours then
 			return oldNamecall(self, ...)
 		end
 	end
 
 	inHook = true
-	local okCheck, blocked = pcall(shouldBlock, self, method)
+
+	local okCheck, blocked, label = pcall(function()
+		if method == "Kick" then
+			if typeof(self) == "Instance" and self:IsA("Player") then
+				state.kicks = state.kicks + 1
+				return true, "локальный кик заблокирован"
+			end
+
+			return false
+		end
+
+		if typeof(self) == "Instance"
+			and (self:IsA("RemoteEvent") or self:IsA("RemoteFunction"))
+			and isAnticheatRemote(self)
+		then
+			state.blocked = state.blocked + 1
+			return true, "репорт заблокирован: " .. tostring(self.Name)
+		end
+
+		return false
+	end)
+
 	inHook = false
 
 	if okCheck and blocked then
+		if label then
+			noteEvent(label)
+		end
+
 		return nil
 	end
 
 	return oldNamecall(self, ...)
 end
 
-local function install()
-	if hooked then
+local function hookReady()
+	if state.hooked then
 		return true
 	end
 
@@ -8651,7 +8481,6 @@ local function install()
 		end
 	end
 
-	-- запасной путь: правим метатабель игры вручную
 	if not previous and type(getrawmetatable) == "function" then
 		local okMt, mt = pcall(getrawmetatable, game)
 
@@ -8679,108 +8508,322 @@ local function install()
 	end
 
 	if not previous then
-		state.why = "хук не поставился"
+		state.why = "хук не поставился (нет hookmetamethod)"
 		return false
 	end
 
 	oldNamecall = previous
-	hooked = true
+	state.hooked = true
 	state.why = ""
 	return true
 end
 
-local function statusText()
-	if not state.enabled then
-		return "БАЙПАСС: выключен", DIM
-	end
+-- ===================== АНТИ-ТЕЛЕПОРТ =====================
 
-	if not hooked then
-		return "БАЙПАСС: " .. (state.why ~= "" and state.why or "нет хука"), DANGER
-	end
-
-	return "БАЙПАСС: включён · репортов " .. state.blocked
-		.. " · киков " .. state.kicks
-		.. " · возвратов " .. state.restored, ACCENT
+local function moveActive()
+	return S.noclip or INVIS.enabled()
 end
 
-local function refreshStatus()
+local function sample()
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+
+	if not (char and hum and root) or hum.Health <= 0 then
+		safeCF, safeChar = nil, nil
+		return
+	end
+
+	if safeChar ~= char then
+		safeChar = char
+		safeCF = root.CFrame
+		return
+	end
+
+	if not state.enabled or not state.anchor or not moveActive() then
+		safeCF = root.CFrame
+		return
+	end
+
 	local now = os.clock()
 
-	if now - lastStatus < 0.35 then
+	-- во фрикаме не мешаем выстрелу и полёту камеры
+	if INVIS.enabled() then
+		if now < (INVIS.state.burstUntil or 0) then
+			safeCF = root.CFrame
+			return
+		end
+
+		if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+			safeCF = root.CFrame
+			return
+		end
+	end
+
+	-- в транспорте/на сиденье телепорт — это нормально
+	if hum.Sit or hum.SeatPart then
+		safeCF = root.CFrame
+		return
+	end
+
+	if now < cooldownUntil then
+		return
+	end
+
+	if safeCF then
+		local delta = (root.Position - safeCF.Position).Magnitude
+
+		if delta > (state.threshold or 80) then
+			root.CFrame = safeCF
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			state.restored = state.restored + 1
+			state.lastBlocked = delta
+			cooldownUntil = now + 0.2
+			noteEvent("телепорт отменён: " .. math.floor(delta) .. " студ")
+			return
+		end
+	end
+
+	safeCF = root.CFrame
+end
+
+-- ===================== HUD СПРАВА СВЕРХУ =====================
+
+local hudGui = nil
+local hudDot = nil
+local hudState = nil
+local hudCounts = nil
+local hudRestored = nil
+local hudEvent = nil
+local hudLast = 0
+
+local function buildHud()
+	if hudGui and hudGui.Parent then
+		return
+	end
+
+	local g = Instance.new("ScreenGui")
+	g.Name = "CastBypassHud"
+	g.ResetOnSpawn = false
+	g.IgnoreGuiInset = true
+	g.DisplayOrder = 98
+	g.Parent = guiParent
+	hudGui = g
+
+	local card = Instance.new("Frame")
+	card.Name = "BypassCard"
+	card.AnchorPoint = Vector2.new(1, 0)
+	card.Position = UDim2.new(1, -12, 0, 12)
+	card.Size = UDim2.fromOffset(206, 88)
+	card.BackgroundColor3 = PANEL
+	card.BackgroundTransparency = 0.12
+	card.BorderSizePixel = 0
+	card.Parent = g
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 12)
+	corner.Parent = card
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(255, 255, 255)
+	stroke.Transparency = 0.72
+	stroke.Thickness = 1
+	stroke.Parent = card
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.PaddingTop = UDim.new(0, 9)
+	pad.PaddingBottom = UDim.new(0, 9)
+	pad.Parent = card
+
+	local head = Instance.new("TextLabel")
+	head.Size = UDim2.new(1, -18, 0, 14)
+	head.BackgroundTransparency = 1
+	head.Font = Enum.Font.GothamBold
+	head.TextSize = 11
+	head.TextColor3 = ACCENT
+	head.TextXAlignment = Enum.TextXAlignment.Left
+	head.Text = "БАЙПАСС"
+	head.Parent = card
+
+	hudDot = Instance.new("Frame")
+	hudDot.AnchorPoint = Vector2.new(1, 0.5)
+	hudDot.Position = UDim2.new(1, 0, 0, 7)
+	hudDot.Size = UDim2.fromOffset(7, 7)
+	hudDot.BackgroundColor3 = Color3.fromRGB(120, 120, 132)
+	hudDot.BorderSizePixel = 0
+	hudDot.Parent = card
+
+	local dotCorner = Instance.new("UICorner")
+	dotCorner.CornerRadius = UDim.new(1, 0)
+	dotCorner.Parent = hudDot
+
+	hudState = Instance.new("TextLabel")
+	hudState.Size = UDim2.new(1, -4, 0, 16)
+	hudState.Position = UDim2.fromOffset(0, 16)
+	hudState.BackgroundTransparency = 1
+	hudState.Font = Enum.Font.GothamMedium
+	hudState.TextSize = 11
+	hudState.TextColor3 = DIM
+	hudState.TextXAlignment = Enum.TextXAlignment.Left
+	hudState.Text = "выключен"
+	hudState.Parent = card
+
+	hudCounts = Instance.new("TextLabel")
+	hudCounts.Size = UDim2.new(1, -4, 0, 14)
+	hudCounts.Position = UDim2.fromOffset(0, 33)
+	hudCounts.BackgroundTransparency = 1
+	hudCounts.Font = Enum.Font.GothamMedium
+	hudCounts.TextSize = 10
+	hudCounts.TextColor3 = TEXT
+	hudCounts.TextXAlignment = Enum.TextXAlignment.Left
+	hudCounts.Text = "репортов 0 · киков 0"
+	hudCounts.Parent = card
+
+	hudRestored = Instance.new("TextLabel")
+	hudRestored.Size = UDim2.new(1, -4, 0, 14)
+	hudRestored.Position = UDim2.fromOffset(0, 48)
+	hudRestored.BackgroundTransparency = 1
+	hudRestored.Font = Enum.Font.GothamMedium
+	hudRestored.TextSize = 10
+	hudRestored.TextColor3 = DIM
+	hudRestored.TextXAlignment = Enum.TextXAlignment.Left
+	hudRestored.Text = "возвратов 0"
+	hudRestored.Parent = card
+
+	hudEvent = Instance.new("TextLabel")
+	hudEvent.Size = UDim2.new(1, -4, 0, 13)
+	hudEvent.Position = UDim2.fromOffset(0, 64)
+	hudEvent.BackgroundTransparency = 1
+	hudEvent.Font = Enum.Font.GothamMedium
+	hudEvent.TextSize = 9
+	hudEvent.TextColor3 = Color3.fromRGB(150, 150, 162)
+	hudEvent.TextXAlignment = Enum.TextXAlignment.Left
+	hudEvent.TextTruncate = Enum.TextTruncate.AtEnd
+	hudEvent.Text = "ждёт событий"
+	hudEvent.Parent = card
+end
+
+local function updateHud()
+	if S.bypassHud == false then
+		if hudGui then
+			hudGui.Enabled = false
+		end
+		return
+	end
+
+	buildHud()
+
+	if hudGui and not hudGui.Enabled then
+		hudGui.Enabled = true
+	end
+
+	if not hudState then
+		return
+	end
+
+	local on = state.enabled
+	local dotColor = Color3.fromRGB(120, 120, 132)
+
+	if on then
+		dotColor = state.hookOn and Color3.fromRGB(255, 208, 132) or Color3.fromRGB(140, 240, 170)
+	end
+
+	hudDot.BackgroundColor3 = dotColor
+	hudState.TextColor3 = on and ACCENT or DIM
+	hudState.Text = on
+		and ("ВКЛ · " .. (state.hookOn and "анти-репорт" or "анти-телепорт"))
+		or "выключен"
+
+	hudCounts.Text = "репортов " .. state.blocked .. " · киков " .. state.kicks
+	hudRestored.Text = "возвратов " .. state.restored
+		.. (state.lastBlocked > 0 and (" · " .. math.floor(state.lastBlocked) .. " студ") or "")
+
+	if state.lastEvent ~= "" then
+		hudEvent.Text = state.lastEvent
+	end
+
+	if not state.hooked and state.why ~= "" and state.hookOn then
+		hudEvent.Text = state.why
+	end
+end
+
+-- ===================== СТАТУС / API =====================
+
+local function statusText()
+	if not state.enabled then
+		return "БАЙПАСС: выключен · репортов " .. state.blocked, DIM
+	end
+
+	if not state.anchor then
+		return "БАЙПАСС: ВКЛ · возврат позиции выкл · репортов " .. state.blocked, DIM
+	end
+
+	local hook = state.hookOn and (" · анти-репорт" .. (state.hooked and "" or " (нет хука)")) or ""
+
+	return "БАЙПАСС: ВКЛ · репортов " .. state.blocked
+		.. " · киков " .. state.kicks
+		.. " · возвратов " .. state.restored .. hook, ACCENT
+end
+
+local function refreshStatus(force)
+	local now = os.clock()
+
+	if not force and now - lastStatus < 0.35 then
 		return
 	end
 
 	lastStatus = now
-	local text, color = statusText()
-	setStatus(text, color)
+	setStatus(statusText())
+	updateHud()
 end
 
 local function setEnabled(on)
-	on = on and true or false
-	state.enabled = on
-	state.reports = S.bypassReports ~= false
-	state.restore = S.bypassRestore ~= false
-	S.bypass = on
+	state.enabled = on and true or false
+	state.anchor = S.bypassAnchor ~= false
+	state.threshold = S.bypassThreshold or 80
+	state.hookOn = S.bypassReports == true
+	S.bypass = state.enabled
+	safeCF, safeChar = nil, nil
 
-	if on then
-		install()
+	if state.enabled and state.hookOn then
+		hookReady()
 	end
 
-	refreshStatus()
+	noteEvent(state.enabled and "включён" or "выключен")
+	refreshStatus(true)
 	return state.enabled
 end
 
--- Во фрикаме тело должно висеть далеко и не реагировать на чужие телепорты.
--- Если античит сдёрнул его с места — возвращаем и снова ставим на якорь.
-local function restoreStep()
-	if not state.enabled or not state.restore then
-		return
+local function setAnchor(on)
+	state.anchor = on and true or false
+	S.bypassAnchor = state.anchor
+	safeCF, safeChar = nil, nil
+	refreshStatus(true)
+end
+
+local function setReports(on)
+	state.hookOn = on and true or false
+	S.bypassReports = state.hookOn
+
+	if state.hookOn and state.enabled then
+		hookReady()
 	end
 
-	if not INVIS.enabled() then
-		return
-	end
+	noteEvent(state.hookOn and "анти-репорт включён" or "анти-репорт выключен")
+	refreshStatus(true)
+	return state.hookOn
+end
 
-	local now = os.clock()
-
-	if now < (INVIS.state.burstUntil or 0) then
-		return
-	end
-
-	-- пока игрок стреляет, тело специально висит у камеры — не трогаем
-	if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-		return
-	end
-
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-
-	if not root then
-		return
-	end
-
-	local pos = INVIS.state.pos
-	if not pos then
-		return
-	end
-
-	local want = pos + Vector3.new(0, INVIS.state.height or 400, 0)
-	local offset = root.Position - want
-
-	if offset.Magnitude > 40 then
-		root.CFrame = CFrame.new(want) * CFrame.Angles(0, INVIS.state.yaw or 0, 0)
-		root.AssemblyLinearVelocity = Vector3.zero
-		root.AssemblyAngularVelocity = Vector3.zero
-		state.restored = state.restored + 1
-	end
-
-	if not root.Anchored then
-		root.Anchored = true
-	end
+local function setHud(on)
+	S.bypassHud = on and true or false
+	refreshStatus(true)
 end
 
 RunService.Heartbeat:Connect(function()
-	pcall(restoreStep)
+	pcall(sample)
 	pcall(refreshStatus)
 end)
 
@@ -8790,13 +8833,15 @@ return {
 		return state.enabled
 	end,
 	setEnabled = setEnabled,
+	setAnchor = setAnchor,
+	setReports = setReports,
+	setHud = setHud,
 	refresh = function()
-		lastStatus = 0
-		refreshStatus()
+		refreshStatus(true)
 	end,
 	bindStatus = function(label)
 		statusLabel = label
-		lastStatus = 0
+		refreshStatus(true)
 	end,
 }
 end)()
@@ -9447,11 +9492,14 @@ end)()
 
 -- ===================== НАПОЛНЕНИЕ =====================
 
-addGroup("RAGE", "🎯", "RAGE", "аим")
-addGroup("VISUALS", "✨", "VISUALS", "визуал")
-addGroup("PLAYER", "🧍", "PLAYER", "игрок")
-addGroup("MISC", "⚙", "MISC", "разное")
-addGroup("CONFIG", "💾", "CONFIG", "конфиг")
+addGroup("MOVEMENT", "➤", "MOVEMENT", "движение")
+addGroup("AIM", "◎", "AIM", "аим")
+addGroup("ESP", "◉", "ESP", "визуал")
+addGroup("VISUALS", "✦", "VISUALS", "визуал")
+addGroup("WORLD", "◈", "WORLD", "мир · байпасс")
+addGroup("PLAYER", "☺", "PLAYER", "игрок")
+addGroup("SETTINGS", "⚙", "SETTINGS", "настройки")
+selectGroup("MOVEMENT")
 
 addSection("ПОГОДА", "VISUALS")
 
@@ -9580,51 +9628,9 @@ addPresetRow({
 
 addNote("ЗИМА включает снег в мире, экранный снегопад с сиянием и Bloom.")
 
-addSection("ЭМОЦИИ", "PLAYER")
+addSection("NOCLIP", "MOVEMENT")
 
-addNote("Эмоции играют на твоём персонаже — другие игроки их тоже видят. Список — стандартные анимации Roblox.")
-
-addPresetRow({
-	{ text = "ВОЛНА", onClick = function() EMOTE.play(EMOTE.list[1].id) end },
-	{ text = "УКАЗАТЬ", onClick = function() EMOTE.play(EMOTE.list[2].id) end },
-	{ text = "ТАНЕЦ", onClick = function() EMOTE.play(EMOTE.list[3].id) end },
-	{ text = "ТАНЕЦ 2", onClick = function() EMOTE.play(EMOTE.list[4].id) end },
-})
-
-addPresetRow({
-	{ text = "ТАНЕЦ 3", onClick = function() EMOTE.play(EMOTE.list[5].id) end },
-	{ text = "СМЕХ", onClick = function() EMOTE.play(EMOTE.list[6].id) end },
-	{ text = "ПОБЕДА", onClick = function() EMOTE.play(EMOTE.list[7].id) end },
-	{ text = "ЧЕСТЬ", onClick = function() EMOTE.play(EMOTE.list[8].id) end },
-})
-
-addPresetRow({
-	{ text = "ТОПОТ", onClick = function() EMOTE.play(EMOTE.list[9].id) end },
-	{ text = "DAB", onClick = function() EMOTE.play(EMOTE.list[10].id) end },
-	{ text = "FLOSS", onClick = function() EMOTE.play(EMOTE.list[11].id) end },
-	{ text = "OJ", onClick = function() EMOTE.play(EMOTE.list[12].id) end },
-})
-
-addTextBox("ID анимации из каталога (только цифры)", function()
-	return S.emoteId
-end, function(value)
-	S.emoteId = value
-end)
-
-addPresetRow({
-	{ text = "ИГРАТЬ ID", onClick = function()
-		EMOTE.play(S.emoteId)
-	end },
-	{ text = "СТОП", onClick = function()
-		EMOTE.stop()
-	end },
-})
-
-addNote("Если стандартная эмоция не проигралась — вставь ID анимации из каталога Roblox и нажми «ИГРАТЬ ID». В ноуклипе эмоция тоже играет: пока трек идёт, руки не перебивают эмоцию.")
-
-addSection("НОУКЛИП", "PLAYER")
-
-addToggle("Ноуклип / флай", function()
+addToggle("NoClip", function()
 	return S.noclip
 end, function(v)
 	setNoclip(v)
@@ -9646,6 +9652,16 @@ end, function(v)
 	end
 end)
 
+addToggle("T-поза: копии рук (если моторы не работают)", function()
+	return S.tposeForceGhost
+end, function(v)
+	S.tposeForceGhost = v
+
+	if S.tpose and S.noclip and not S.rmbUnfreezeActive then
+		pcall(setTPose, true)
+	end
+end)
+
 addToggle("ПКМ: разморозить анимации и смотреть вперёд", function()
 	return S.rmbUnfreeze
 end, function(v)
@@ -9663,9 +9679,9 @@ addNote("Полёт сквозь стены. T-поза теперь отдел�
 addNote("ПКМ в ноуклипе — разморозка: пока держишь, анимации играют и персонаж смотрит вперёд. Отпустил — снова заморозка и T-поза (если включена).")
 addNote("WASD — полёт, Space / Ctrl — вверх и вниз, Shift — быстрее, Alt — медленнее.")
 
-addSection("ФРИКАМ / ТЕЛО", "PLAYER")
+addSection("INVISIBLE", "MOVEMENT")
 
-addToggle("Фрикам: тело далеко, камера летает", function()
+addToggle("Invisible", function()
 	return INVIS.enabled()
 end, function(v)
 	S.invisFar = true
@@ -9718,7 +9734,7 @@ addPresetRow({
 invisStatus = addStatus()
 INVIS.bindStatus(invisStatus)
 
-addNote("Фрикам: тело уезжает далеко и висит там, а камера летает отдельно. WASD — полёт, Space / Ctrl — вверх и вниз, Shift — быстрее, мышь — обзор.")
+addNote("Invisible: тело уезжает далеко и висит там, а камера летает отдельно. WASD — полёт, Space / Ctrl — вверх и вниз, Shift — быстрее, мышь — обзор.")
 addNote("На ЛКМ тело мгновенно телепортируется под камеру, стреляет и уезжает обратно. Если пули не попадают — подними «Возврат, мс» до 250–300 и «Тело ниже камеры» до 5–6: серверу нужно время увидеть новую позицию.")
 addNote("«ЗАСПАВНИТЬСЯ У КАМЕРЫ» — выйти из фрикама и встать туда, куда смотришь. Другие игроки всё равно видят твою модель: полного инвиза клиентским скриптом нет.")
 
@@ -9763,7 +9779,7 @@ ANIM.bindStatus(animStatus)
 addNote("ЛОЖНАЯ АНИМАЦИЯ — это только вид: позиция и хитбокс настоящие для всех. Модель проигрывает выбранную анимацию, но двигается по-настоящему. Выбери «СТОЙКА», «БЕГ» или «ХОДЬБА» — что увидят другие.")
 addNote("В играх, где анимациями управляет серверный скрипт, подмена может не сработать. Свой ID ходьбы можно вписать в поле ниже. Стандартная ходьба R15: 507777826, R6: 180426354.")
 
-addSection("АИМ", "RAGE")
+addSection("АИМ", "AIM")
 
 addToggle("Аимбот (видимый)", function()
 	return S.aim
@@ -9781,106 +9797,11 @@ end, function(v)
 	end
 end)
 
-addToggle("САЙЛЕНТ АИМ (камера не двигается)", function()
-	return S.silent
-end, function(v)
-	AIM.setSilent(v)
-
-	-- включил сайлент — круг FOV показываем сразу
-	if v and not S.drawFov then
-		S.drawFov = true
-		refreshFov()
-	end
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end)
-
-addToggle("Метод «хуки»: скрипт наводит выстрел, камера твоя", function()
-	return S.silentHooks
-end, function(v)
-	AIM.setHooksMode(v)
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end)
-
-addToggle("Стелс: не трогать __namecall (только mouse.Hit)", function()
-	return S.silentStealth
-end, function(v)
-	AIM.setStealth(v)
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end)
-
-addToggle("Запасной режим: плавный ассист (двигает камеру)", function()
-	return S.silentAssist
-end, function(v)
-	-- ассист несовместим с хуками: при включении выключаем хуки
-	if v and S.silentHooks then
-		AIM.setHooksMode(false)
-	end
-
-	S.silentAssist = v
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end)
-
-addSlider("Assist FOV", 2, 90, "°", function()
-	return S.assistFov
-end, function(v)
-	S.assistFov = v
-end)
-
-addToggle("Ассист только при выстреле (ЛКМ/ПКМ)", function()
-	return S.assistOnlyFire
-end, function(v)
-	S.assistOnlyFire = v
-end)
-
-addSlider("Снап держится, мс", 16, 300, "мс", function()
-	return S.snapHoldMs
-end, function(v)
-	S.snapHoldMs = v
-end)
-
-addToggle("Снап: держать, пока зажата ЛКМ", function()
-	return S.snapContinuous
-end, function(v)
-	S.snapContinuous = v
-end)
-
 addToggle("Аим: крутить камеру напрямую", function()
 	return S.aimForceCam
 end, function(v)
 	S.aimForceCam = v
 	AIM.updateStatus()
-end)
-
-addSlider("FOV сайлента", 10, 180, "°", function()
-	return S.silentFov
-end, function(v)
-	S.silentFov = v
-	AIM.silentSync()
-end)
-
-addSlider("Дистанция сайлента", 50, 1000, "", function()
-	return S.silentDistance
-end, function(v)
-	S.silentDistance = v
-	AIM.silentSync()
-end)
-
-addToggle("Сайлент: только при зажатой ЛКМ/ПКМ", function()
-	return S.silentHold
-end, function(v)
-	S.silentHold = v
 end)
 
 addSlider("Смуз", 2, 30, "", function()
@@ -9987,11 +9908,6 @@ end)
 
 addNote("Наводка видимая: скрипт двигает настоящую мышь (mousemoverel), камера доворачивается сама. Если mousemoverel нет или игра его игнорирует — аим сам перейдёт на поворот камеры.")
 addNote("Держи ЛКМ, чтобы аим работал. «Работать без ЛКМ» — то же самое, но постоянно. На телефоне аим работает сразу: ЛКМ там нет.")
-addNote("САЙЛЕНТ АИМ по умолчанию — стелс: камера полностью твоя, а скрипт подменяет только mouse.Hit / mouse.Target / mouse.UnitRay (хук __index). __namecall не трогается вообще, поэтому namecallinstance его не видит.")
-addNote("Если игра считает выстрел через workspace:Raycast и не смотрит на mouse.Hit, стелс её не перехватит. Тогда выключи «Стелс» — включится хук __namecall (мощнее, но именно его ловят античиты). После выключения стелса __namecall остаётся в памяти до перезапуска игры, даже если выключить сайлент.")
-addNote("Если игра считает выстрел на сервере по своим данным, клиентский сайлент не поможет ни в одном режиме — это ограничение игры, а не скрипта.")
-addNote("«Плавный ассист» — запасной режим: камера сама мягко доводится на цель. Включай, только если стелс и хуки в этой игре не срабатывают.")
-addNote("Круг SILENT FOV и оранжевая точка показывают, что цель найдена и куда уйдёт выстрел. Круг AIM — отдельный, синий.")
 addNote("Триггер-бот жмёт ЛКМ сам, когда прицел уже на цели. Предикция — упреждение по скорости цели, для бегущих и летящих.")
 
 addButton("ДИАГНОСТИКА АИМА (вывод в F9)", function()
@@ -10002,12 +9918,8 @@ addButton("ДИАГНОСТИКА АИМА (вывод в F9)", function()
 	end
 
 	add("=== CastDLC / аим: диагностика ===")
-	add("видимый аим = " .. tostring(S.aim) .. " · сайлент = " .. tostring(S.silent))
+	add("аим = " .. tostring(S.aim))
 	add("mousemoverel = " .. type(mousemoverel))
-	add("hookmetamethod = " .. type(hookmetamethod) .. " · getnamecallmethod = " .. type(getnamecallmethod))
-	add("getrawmetatable = " .. type(getrawmetatable) .. " · setreadonly = " .. type(setreadonly)
-		.. " · newcclosure = " .. type(newcclosure) .. " · checkcaller = " .. type(checkcaller))
-	add("сайлент включён = " .. tostring(S.silent) .. " · причина отказа = " .. tostring(AIM.getSilentReason()))
 	add("touchOnly = " .. tostring(touchOnly) .. " · mouseEnabled = " .. tostring(UserInputService.MouseEnabled))
 	add("menuOpen = " .. tostring(S.menuOpen) .. " · freecam = " .. tostring(S.freecam))
 	add("ЛКМ = " .. tostring(UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1))
@@ -10033,7 +9945,7 @@ addButton("ДИАГНОСТИКА АИМА (вывод в F9)", function()
 	warn("CastDLC: диагностика аима выведена в консоль (F9). Скопируй строки от '===' до 'экзекьютор'.")
 end)
 
-addSection("ЧАСТИ ТЕЛА", "RAGE")
+addSection("ЧАСТИ ТЕЛА", "AIM")
 
 addNote("Можно включить несколько частей — аим будет искать ближайшую к прицелу из них. Если у модели нет этих имён, берутся любые видимые части модели. Если выключить всё, останется голова.")
 
@@ -10111,7 +10023,7 @@ end)
 
 SPECTATE.attach(addList())
 
-addSection("ФРИКАМ", "PLAYER")
+addSection("ФРИКАМ", "MOVEMENT")
 
 addToggle("Фрикам", function()
 	return freecam.active
@@ -10241,12 +10153,48 @@ addPresetRow({
 	{ text = "Сброс цвета", onClick = function() applyGradePreset("default") end },
 })
 
-addSection("ESP", "VISUALS")
+addSection("ESP", "ESP")
 
 addToggle("ESP игроков", function()
 	return S.esp
 end, function(v)
 	setEsp(v)
+end)
+
+addToggle("3D-бокс", function()
+	return S.espBox
+end, function(v)
+	S.espBox = v
+end)
+
+addToggle("Заливка бокса", function()
+	return S.espFill
+end, function(v)
+	S.espFill = v
+end)
+
+addSlider("Плотность заливки", 0, 100, "%", function()
+	return S.espFillAlpha * 100
+end, function(v)
+	S.espFillAlpha = v / 100
+end)
+
+addToggle("Скелетон", function()
+	return S.espSkeleton
+end, function(v)
+	S.espSkeleton = v
+end)
+
+addToggle("Ники", function()
+	return S.espTags
+end, function(v)
+	S.espTags = v
+end)
+
+addToggle("HP-бар", function()
+	return S.espHealth
+end, function(v)
+	S.espHealth = v
 end)
 
 addSlider("Дистанция ESP", 50, 2000, "", function()
@@ -10255,16 +10203,11 @@ end, function(v)
 	S.espRange = v
 end)
 
-addToggle("Неймтаги", function()
-	return S.espTags
-end, function(v)
-	S.espTags = v
-end)
+addNote("3D-бокс — настоящий объёмный хитбокс вокруг модели: тонкие рёбра, по умолчанию без заливки. Заливка включается тумблером, её плотность — слайдером.")
+addNote("Скелетон, ник и HP-бар рисуются через Drawing и видны сквозь стены. Цвет бокса и линий берётся из атмосферы.")
+addNote("Если в сборке нет Drawing, 3D-бокс всё равно работает; скелетон, ник и HP-бар просто не рисуются.")
 
-addNote("Подсветка других игроков сквозь стены: зелёные — близко, жёлтые — средне, красные — далеко.")
-addNote("Неймтаги — ник, полоса HP и дистанция над головой. Видны сквозь стены и повторяют цвет ESP.")
-
-addSection("ИНФО", "MISC")
+addSection("ИНФО", "WORLD")
 
 addToggle("Живой градиент", function()
 	return S.uiGlow
@@ -10311,7 +10254,7 @@ end)
 
 addNote("Патроны берутся из Tool: атрибуты Ammo / Mag / Clip или NumberValue с похожим именем. Если у оружия другой формат — патроны просто не покажутся.")
 
-addSection("БИНДЫ", "MISC")
+addSection("БИНДЫ", "SETTINGS")
 
 BINDS.handlers.menu = function()
 	toggleMenu()
@@ -10321,15 +10264,16 @@ BINDS.handlers.noclip = function()
 	setNoclip(not S.noclip)
 end
 
-BINDS.handlers.aim = function()
-	AIM.setEnabled(not S.aim)
+BINDS.handlers.bypass = function()
+	BYPASS.setEnabled(not BYPASS.enabled())
+
 	for _, f in ipairs(refreshers) do
 		pcall(f)
 	end
 end
 
-BINDS.handlers.silent = function()
-	AIM.setSilent(not S.silent)
+BINDS.handlers.aim = function()
+	AIM.setEnabled(not S.aim)
 	for _, f in ipairs(refreshers) do
 		pcall(f)
 	end
@@ -10350,11 +10294,7 @@ BINDS.handlers.freecam = function()
 end
 
 BINDS.handlers.clickwarp = function()
-	S.clickWarp = not S.clickWarp
-
-	if not S.clickWarp then
-		CLICKWARP.refresh()
-	end
+	CLICKWARP.setEnabled(not S.clickWarp)
 
 	for _, f in ipairs(refreshers) do
 		pcall(f)
@@ -10378,14 +10318,6 @@ BINDS.handlers.spawnhere = function()
 	end
 end
 
-BINDS.handlers.assist = function()
-	S.silentAssist = not S.silentAssist
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end
-
 BINDS.handlers.fakeanim = function()
 	ANIM.setFake(not ANIM.state.fake)
 
@@ -10403,15 +10335,14 @@ BINDS.handlers.animreset = function()
 end
 
 addBindRow("Меню", "menu")
-addBindRow("Ноуклип / флай", "noclip")
+addBindRow("NoClip", "noclip")
+addBindRow("Байпасс (анти-телепорт)", "bypass")
 addBindRow("Аимбот", "aim")
-addBindRow("Сайлент аим", "silent")
-addBindRow("Сайлент: плавный ассист", "assist")
 addBindRow("ESP", "esp")
 addBindRow("Фрикам", "freecam")
 addBindRow("Клик-варп: вкл/выкл", "clickwarp")
-addBindRow("Фрикам (тело далеко)", "invis")
-addBindRow("Фрикам: заспавниться у камеры", "spawnhere")
+addBindRow("Invisible", "invis")
+addBindRow("Invisible: заспавниться у камеры", "spawnhere")
 addBindRow("Ложная анимация (вид)", "fakeanim")
 addBindRow("Анимация ходьбы: применить", "animwalk")
 addBindRow("Анимации: сбросить", "animreset")
@@ -10445,7 +10376,7 @@ end)
 
 addNote("Экранные эффекты: только GUI, в мире ничего не трогают.")
 
-addSection("ДВИЖЕНИЕ", "MISC")
+addSection("ДВИЖЕНИЕ", "MOVEMENT")
 
 addToggle("Скорость — включить", function()
 	return S.walkEnabled
@@ -10480,9 +10411,9 @@ end)
 addNote("Скорость и прыжок — как функции: пока тумблер выключен, скрипт их вообще не трогает, и в игре остаются родные значения. Включил — работает слайдер, выключил — вернулось как было. В ноуклипе и фрикаме скорость всё равно 0.")
 addNote("Анти-АФК шлёт клик по Idle-таймауту.")
 
-addSection("БАЙПАСС", "MISC")
+addSection("БАЙПАСС · АНТИ-ТЕЛЕПОРТ", "WORLD")
 
-addToggle("Лёгкий байпасс античита", function()
+addToggle("Байпасс (анти-телепорт)", function()
 	return BYPASS.enabled()
 end, function(v)
 	BYPASS.setEnabled(v)
@@ -10492,38 +10423,190 @@ end, function(v)
 	end
 end)
 
-addToggle("Глушить репорты и локальный Kick", function()
-	return S.bypassReports
+addToggle("Держать позицию при телепорте", function()
+	return S.bypassAnchor
 end, function(v)
-	S.bypassReports = v
-	BYPASS.state.reports = v
+	BYPASS.setAnchor(v)
+
+	for _, f in ipairs(refreshers) do
+		pcall(f)
+	end
+end)
+
+addSlider("Порог телепорта, студ", 30, 400, "", function()
+	return S.bypassThreshold
+end, function(v)
+	S.bypassThreshold = v
+	BYPASS.state.threshold = v
 	BYPASS.refresh()
 end)
 
-addToggle("Возвращать тело после телепорта (фрикам)", function()
-	return S.bypassRestore
+addToggle("Блокировать репорты (старый __namecall)", function()
+	return S.bypassReports
 end, function(v)
-	S.bypassRestore = v
-	BYPASS.state.restore = v
-	BYPASS.refresh()
+	BYPASS.setReports(v)
+
+	for _, f in ipairs(refreshers) do
+		pcall(f)
+	end
+end)
+
+addToggle("HUD байпасса справа сверху", function()
+	return S.bypassHud
+end, function(v)
+	BYPASS.setHud(v)
+
+	for _, f in ipairs(refreshers) do
+		pcall(f)
+	end
 end)
 
 local bypassStatus = addStatus()
 BYPASS.bindStatus(bypassStatus)
 
-addNote("Байпасс клиентский и намеренно «лёгкий»: он глушит исходящие вызовы на ремоуты, в имени или пути которых есть anticheat / detect / flag / report / ban / kick / exploit, и не даёт локально кикнуть тебя через Player:Kick.")
-addNote("Серверные телепорты и кики он не отменяет — из клиента это невозможно. Тумблер возврата держит тело у камеры во фрикаме, если античит его сдёрнул.")
-addNote("Байпасс ставит __namecall-хук, поэтому namecallinstance может его заметить. Если важнее стелс — держи байпасс выключенным.")
+addNote("Анти-телепорт работает без хуков: __namecall / __index не трогаются, ремоуты не перехватываются — ловить нечего. Байпасс следит за позицией, пока включён ноуклип или фрикам.")
+addNote("Если античит резко сдвинул персонажа больше порога — скрипт возвращает его в последнюю безопасную точку и гасит скорость. Во фрикаме выстрел и полёт камеры не трогаются.")
+addNote("«Блокировать репорты» — старый режим: ставит хук __namecall и глушит вызовы на ремоуты с anticheat / detect / report / ban / kick, а также локальный Player:Kick. Считает, сколько репортов не ушло. Хук заметен для namecallinstance, поэтому по умолчанию выключен.")
+addNote("HUD справа сверху показывает: включён ли байпасс, сколько репортов и киков заблокировано, сколько телепортов отменено и последнее событие.")
+addNote("Серверные кики и телепорты это не отменяет — из клиента нельзя. Если игра часто телепортит по сюжету, выключи «Держать позицию» или подними порог.")
 
-addSection("КЛИК-ВАРП", "MISC")
+addSection("СЕРВЕР", "WORLD")
+
+local function teleportService()
+	return game:GetService("TeleportService")
+end
+
+-- Авто-перезапуск после перезайти/сервер-хопа.
+-- queue_on_teleport принимает исходник скрипта. Если executor отдаёт
+-- getscriptsource — берём его, иначе собираем loadstring по ссылке из
+-- настроек. Без ссылки авто-запуск невозможен, об этом честно пишем.
+local function autoReloadCode()
+	local src = nil
+
+	if type(getscriptsource) == "function" then
+		local ok, res = pcall(getscriptsource)
+
+		if ok and type(res) == "string" and #res > 100 then
+			src = res
+		end
+	end
+
+	if not src then
+		local url = tostring(S.selfUrl or "")
+
+		if url ~= "" then
+			src = "loadstring(game:HttpGet(" .. string.format("%q", url) .. "))()"
+		end
+	end
+
+	return src
+end
+
+local function queueRejoin()
+	if S.autoReload == false then
+		return false, "авто-запуск выключен"
+	end
+
+	local code = autoReloadCode()
+
+	if not code then
+		return false, "нет ссылки на скрипт"
+	end
+
+	local candidates = {
+		queue_on_teleport,
+		queueonteleport,
+		syn and syn.queue_on_teleport,
+		fluxus and fluxus.queue_on_teleport,
+	}
+
+	for _, fn in ipairs(candidates) do
+		if type(fn) == "function" then
+			local ok = pcall(fn, code)
+
+			if ok then
+				return true, "авто-запуск готов"
+			end
+		end
+	end
+
+	return false, "executor не умеет queue_on_teleport"
+end
+
+local reloadStatus = addStatus()
+
+local function doRejoin(kind)
+	local ok, why = queueRejoin()
+
+	if reloadStatus then
+		reloadStatus.Text = ok and "перезаход: скрипт запустится сам" or ("перезаход: " .. why)
+		reloadStatus.TextColor3 = ok and ACCENT_SOFT or DANGER
+	end
+
+	local okTp, err = pcall(function()
+		if kind == "same" then
+			teleportService():TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+		else
+			teleportService():Teleport(game.PlaceId, player)
+		end
+	end)
+
+	if not okTp then
+		warn("CastDLC: телепорт не вышел — " .. tostring(err))
+	end
+end
+
+addPresetRow({
+	{ text = "ПЕРЕЗАЙТИ", onClick = function()
+		doRejoin("same")
+	end },
+	{ text = "НОВЫЙ СЕРВЕР", onClick = function()
+		doRejoin("new")
+	end },
+})
+
+addPresetRow({
+	{ text = "КОПИРОВАТЬ JOB ID", onClick = function()
+		if type(setclipboard) == "function" then
+			pcall(setclipboard, tostring(game.JobId))
+		elseif type(toclipboard) == "function" then
+			pcall(toclipboard, tostring(game.JobId))
+		end
+	end },
+	{ text = "БЫСТРЫЙ РЕСПАВН", onClick = function()
+		local char = player.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+		if hum and hum.Health > 0 then
+			hum.Health = 0
+		end
+	end },
+})
+
+addToggle("Авто-запуск после перезайти", function()
+	return S.autoReload
+end, function(v)
+	S.autoReload = v
+end)
+
+addTextBox("Ссылка на raw-скрипт: https://.../CastDLC.lua", function()
+	return S.selfUrl or ""
+end, function(v)
+	S.selfUrl = v
+end)
+
+addNote("«Перезайти» возвращает в этот же сервер, «Новый сервер» кидает в случайный по этой же игре. Job ID пригодится, чтобы позвать друзей или вернуться позже. Быстрый респавн просто обнуляет здоровье — дальше решает игра.")
+addNote("После перезайти скрипт запускается сам, если executor умеет queue_on_teleport и знает исходник: из getscriptsource или из ссылки выше. Вставь прямую ссылку на .lua (raw), и меню вернётся автоматически.")
+
+addSection("КЛИК-ВАРП", "WORLD")
 
 addToggle("Клик-варп (ПКМ — телепорт)", function()
 	return S.clickWarp
 end, function(v)
-	S.clickWarp = v
+	CLICKWARP.setEnabled(v)
 
-	if not v then
-		CLICKWARP.refresh()
+	for _, f in ipairs(refreshers) do
+		pcall(f)
 	end
 end)
 
@@ -10539,7 +10622,7 @@ addPresetRow({
 
 addNote("Бинд клик-варпа включает/выключает режим: нажал — появилась только 3D-рамка в мире, на ПКМ — телепорт в точку под прицелом. Ещё раз нажал бинд — режим выключился. Тумблер здесь делает то же самое. Работает пешком, в ноуклипе и во фрикаме.")
 
-addSection("ПРОФИЛЬ", "CONFIG")
+addSection("ПРОФИЛЬ", "SETTINGS")
 
 addPresetRow({
 	{ text = "STANDARD", onClick = function() setMode("standard") end },
@@ -10553,6 +10636,7 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	S.chams = false
 	S.tpose = false
 	S.tposeEnabled = true
+	S.tposeForceGhost = false
 	S.rmbUnfreeze = true
 	S.rmbUnfreezeActive = false
 	S.atmos = false
@@ -10573,6 +10657,11 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	S.walkEnabled = false
 	S.jumpEnabled = false
 	S.espTags = true
+	S.espBox = true
+	S.espFill = false
+	S.espFillAlpha = 0.22
+	S.espSkeleton = true
+	S.espHealth = true
 	S.aim = false
 	S.aimFov = 120
 	S.aimDistance = 600
@@ -10584,21 +10673,13 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	S.aimTurnChar = false
 	S.aimNpc = true
 	S.aimForceCam = false
-	S.silent = false
-	S.silentFov = 90
-	S.silentDistance = 600
-	S.silentHold = false
-	S.silentHooks = true
-	S.silentStealth = true
-	S.silentAssist = false
 	S.bypass = false
-	S.bypassReports = true
-	S.bypassRestore = true
-	S.assistFov = 40
-	S.assistOnlyFire = true
+	S.bypassAnchor = true
+	S.bypassThreshold = 60
+	S.bypassReports = false
+	S.bypassHud = true
+	S.autoReload = true
 	S.invisFar = true
-	S.snapHoldMs = 70
-	S.snapContinuous = true
 	S.winter = false
 	S.clickWarp = false
 	S.warpColor = Color3.fromRGB(150, 216, 255)
@@ -10618,8 +10699,6 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	S.grade = false
 	S.freezeAnim = false
 	S.faceCam = false
-	S.logoAsset = ""
-	setLogoAsset("")
 	S.flySpeed = 60
 	S.capturing = nil
 	S.armAngle = 88
@@ -10644,7 +10723,6 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	refreshAura()
 	setNoclip(false)
 	AIM.setEnabled(false)
-	AIM.setSilent(false)
 	INVIS.setEnabled(false)
 	BYPASS.setEnabled(false)
 	AIM.syncSettings()
@@ -10678,40 +10756,15 @@ end)
 
 addNote("Настройки и бинды живут до перезапуска игры.")
 
-addSection("ЛОГОТИП", "CONFIG")
-
-addTextBox("ID картинки логотипа: 123456789 или rbxassetid://123456789", function()
-	return S.logoAsset or ""
-end, function(v)
-	S.logoAsset = v
-	setLogoAsset(v)
-end)
-
-addPresetRow({
-	{ text = "ПРИМЕНИТЬ", onClick = function()
-		setLogoAsset(S.logoAsset)
-	end },
-	{ text = "СБРОС", onClick = function()
-		S.logoAsset = ""
-		setLogoAsset("")
-
-		for _, f in ipairs(refreshers) do
-			pcall(f)
-		end
-	end },
-})
-
-addNote("Загрузи свой логотип в Roblox (Decal/Image), скопируй цифры из ссылки и вставь сюда — он встанет в шапку вместо штрихов. Локальный PNG игра не читает: нужен именно asset ID, доступный твоему аккаунту.")
-
-addSection("ПОДСКАЗКА", "MISC")
+addSection("ПОДСКАЗКА", "SETTINGS")
 
 addNote("Insert — меню по умолчанию. Свои бинды — во вкладке БИНДЫ.")
 addNote("Настройки живут до перезапуска игры. Скрипт можно запускать повторно — старый экземпляр удалится сам.")
 addNote("T-поза, заморозка анимаций и поворот на камеру — только локальные: другие игроки видят обычного персонажа.")
 addNote("ЭКРАН и ДВИЖЕНИЕ — в MISC, сброс и профиль — в CONFIG.")
 
--- стартовая группа: VISUALS, первый подраздел
-selectGroup("VISUALS", true)
+-- стартовая группа: MOVEMENT, первый подраздел
+selectGroup("MOVEMENT")
 
 
 -- хвост: HUD, кадровый цикл, ввод, старт, загрузка — в своей функции,
@@ -10953,9 +11006,9 @@ local function updateIsland()
 	end)
 
 	local fpsText = tostring(math.floor(fps + 0.5))
-	local tChar = AIM.aim.targetChar or (AIM.silent and AIM.silent.char)
-	local aimOn = S.aim or S.silent
-	local aimMode = (S.aim and (S.silent and "ВИД+САЙЛ" or "ВКЛ")) or (S.silent and "САЙЛ" or "выкл")
+	local tChar = AIM.aim.targetChar
+	local aimOn = S.aim
+	local aimMode = S.aim and "ВКЛ" or "выкл"
 	local aimName = aimOn and (tChar and tChar.Name or "нет цели") or "выкл"
 
 	islandDot.BackgroundColor3 = aimOn and ACCENT2 or DIM
@@ -10982,7 +11035,6 @@ RunService.RenderStepped:Connect(function(dt)
 		updateFov()
 		updateMovement(dt)
 		AIM.updateTick(dt)
-		AIM.silentTick(dt)
 		WINTER.update(dt)
 		ATMOS.update(dt)
 		AURA.update(dt)
@@ -11274,10 +11326,10 @@ end)
 task.spawn(function()
 	local tips = {
 		"Insert — открыть / закрыть меню",
-		"Ноуклип = полёт + T-поза (тумблер), ПКМ — разморозка",
+		"NoClip = полёт + T-поза (тумблер), ПКМ — разморозка",
 		"Меню таскается за шапку",
-		"Фрикам — PLAYER → ФРИКАМ",
-		"Группы сверху: RAGE · VISUALS · PLAYER · MISC · CONFIG",
+		"Invisible — MOVEMENT → INVISIBLE",
+		"Группы: MOVEMENT · AIM · ESP · VISUALS · WORLD · PLAYER · SETTINGS",
 	}
 	local index = 1
 
