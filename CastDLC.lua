@@ -76,14 +76,25 @@ local okMain, mainErr = xpcall(function()
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+
+-- Телефон/планшет: настоящей мыши нет. Этот флаг включает мобильные
+-- элементы (экранные кнопки биндов) и отключает ПК-зависимые штуки.
+local IS_TOUCH = false
+pcall(function()
+	IS_TOUCH = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+end)
 local Lighting = game:GetService("Lighting")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
-
+-- Безопасный старт: на загрузке ничего не трогаем (ни Workspace, ни Lighting,
+-- ни персонажа). Все эффекты включаются вручную в меню.
+-- Если игра всё равно падает — дело не в эффектах.
 local SAFE_START = true
 
-
+-- Трассировка запуска. Если клиент вылетает при старте, в консоли раннера
+-- останется последняя пройденная стадия — по ней видно, где именно падает.
+-- Когда всё стабильно — можно поставить false, чтобы не спамить.
 local DEBUG_BOOT = true
 local function boot(stage)
 	if DEBUG_BOOT then
@@ -139,13 +150,14 @@ local S = {
 	faceCam = false,
 	freezeAnim = false,
 	esp = false,
-	espRange = 400,
+	espRange = 3000,
 	espTags = true,
 	espBox = true,
-	espFill = false,
-	espFillAlpha = 0.22,
 	espSkeleton = true,
 	espHealth = true,
+	espBox3d = true,
+	espHeadCircle = true,
+	espTeam = false,
 	noclip = false,
 	aim = false,
 	aimSmooth = 14,
@@ -198,6 +210,9 @@ local S = {
 	flySpeed = 60,
 	capturing = nil,
 	binds = nil,
+	-- экранные кнопки биндов: на телефоне по умолчанию включены
+	mobileBinds = IS_TOUCH,
+	bindPos = {},
 	sparks = false,
 	vignette = false,
 	vignetteStrength = 0.55,
@@ -2389,319 +2404,143 @@ end
 
 -- ===================== ESP ИГРОКОВ =====================
 --
--- 3D-бокс, скелетон, ник и HP-бар. Цвет берётся из атмосферы (если она
--- включена), поэтому ESP выглядит в одной гамме с миром.
---
--- Оптимизация: на игрока всего ~6 проекций для бокса (голова + корень)
--- и готовый список костей, который обновляется раз в секунду. Рисуем
--- не чаще 16 раз в секунду, объекты Drawing переиспользуются.
+-- ESP 1:1 из optimiesp.lua: 3D-коробка, 2D-коробка, скелетон линиями,
+-- вертикальный HP-бар, дистанция, ник и круг на голове.
+-- Цвета фиксированные: коробка и круг голубые, скелетон и текст белые.
+-- Объекты Drawing создаются один раз на персонажа и переиспользуются.
+-- На кадр — одна проекция корня и головы, кости кэшируются на персонажа.
 
 local espPool = {}
-local espTimer = 0
-
--- Настоящие 3D-боксы в мире: SelectionBox вокруг модели персонажа.
--- Он даёт тонкие рёбра и необязательную заливку граней.
-local espBoxes = {}
-
 local hasDrawing = false
 
 pcall(function()
 	hasDrawing = Drawing ~= nil
 end)
 
-local DEFAULT_TINT = Color3.fromRGB(190, 205, 225)
+local ESP_BOX_COLOR = Color3.fromRGB(0, 200, 255)
+local ESP_SKEL_COLOR = Color3.fromRGB(255, 255, 255)
+local ESP_TEXT_COLOR = Color3.fromRGB(255, 255, 255)
+local ESP_OUTLINE = Color3.fromRGB(0, 0, 0)
 
-local function espTint()
-	if atmosphere and atmosphere.Parent then
-		return atmosphere.Color
-	end
-
-	return DEFAULT_TINT
-end
-
-local function hpColor(pct)
-	if pct > 0.6 then
-		return Color3.fromRGB(126, 255, 176)
-	end
-
-	if pct > 0.3 then
-		return Color3.fromRGB(255, 214, 120)
-	end
-
-	return Color3.fromRGB(255, 96, 118)
-end
-
--- 12 рёбер куба в локальных координатах: от -1 до 1 по каждой оси.
-local BOX_EDGES = {
-	{ Vector3.new(-1, -1, -1), Vector3.new(1, -1, -1) },
-	{ Vector3.new(-1, 1, -1), Vector3.new(1, 1, -1) },
-	{ Vector3.new(-1, -1, 1), Vector3.new(1, -1, 1) },
-	{ Vector3.new(-1, 1, 1), Vector3.new(1, 1, 1) },
-	{ Vector3.new(-1, -1, -1), Vector3.new(-1, 1, -1) },
-	{ Vector3.new(1, -1, -1), Vector3.new(1, 1, -1) },
-	{ Vector3.new(-1, -1, 1), Vector3.new(-1, 1, 1) },
-	{ Vector3.new(1, -1, 1), Vector3.new(1, 1, 1) },
-	{ Vector3.new(-1, -1, -1), Vector3.new(-1, -1, 1) },
-	{ Vector3.new(1, -1, -1), Vector3.new(1, -1, 1) },
-	{ Vector3.new(-1, 1, -1), Vector3.new(-1, 1, 1) },
-	{ Vector3.new(1, 1, -1), Vector3.new(1, 1, 1) },
-}
-
-local function destroyBoxData(data)
-	for _, e in ipairs(data.edges) do
-		pcall(function()
-			e:Destroy()
-		end)
-	end
-
-	if data.fill then
-		pcall(function()
-			data.fill:Destroy()
-		end)
-	end
-end
-
-local function clearBoxes()
-	for char, data in pairs(espBoxes) do
-		destroyBoxData(data)
-		espBoxes[char] = nil
-	end
-end
-
-local function newBoxData(tint)
-	local data = { edges = {}, fill = nil }
-
-	for i = 1, #BOX_EDGES do
-		local e = Instance.new("BoxHandleAdornment")
-		e.Name = "CastEspEdge"
-		e.AlwaysOnTop = true
-		e.Transparency = 0
-		e.Color3 = tint
-		e.Parent = guiParent
-		data.edges[i] = e
-	end
-
-	local f = Instance.new("BoxHandleAdornment")
-	f.Name = "CastEspFill"
-	f.AlwaysOnTop = true
-	f.Transparency = 1
-	f.Color3 = tint
-	f.Parent = guiParent
-	data.fill = f
-
-	return data
-end
-
-local function updateBox(char, tint, dist)
-	if not S.espBox then
-		local old = espBoxes[char]
-
-		if old then
-			destroyBoxData(old)
-			espBoxes[char] = nil
-		end
-
-		return
-	end
-
-	local data = espBoxes[char]
-
-	if not data then
-		data = newBoxData(tint)
-		espBoxes[char] = data
-	end
-
-	local ok, cf, size = pcall(function()
-		local c, s = char:GetBoundingBox()
-		return c, s
+local function espNew(kind, props)
+	local ok, obj = pcall(function()
+		return Drawing.new(kind)
 	end)
 
-	if not ok or not cf or not size then
-		return
+	if not (ok and obj) then
+		return nil
 	end
 
-	local half = size * 0.5
-	local thick = math.clamp(0.05 + (dist or 0) * 0.0003, 0.05, 0.18)
-
-	for i = 1, #BOX_EDGES do
-		local edge = BOX_EDGES[i]
-		local a = edge[1]
-		local b = edge[2]
-
-		local ax, ay, az = a.X * half.X, a.Y * half.Y, a.Z * half.Z
-		local bx, by, bz = b.X * half.X, b.Y * half.Y, b.Z * half.Z
-
-		local mid = Vector3.new((ax + bx) * 0.5, (ay + by) * 0.5, (az + bz) * 0.5)
-		local sx = math.abs(bx - ax) + thick
-		local sy = math.abs(by - ay) + thick
-		local sz = math.abs(bz - az) + thick
-
-		local e = data.edges[i]
-		e.CFrame = cf * CFrame.new(mid)
-		e.Size = Vector3.new(sx, sy, sz)
-		e.Color3 = tint
-		e.Transparency = 0
-	end
-
-	local f = data.fill
-	f.CFrame = cf
-	f.Size = size
-	f.Color3 = tint
-
-	if S.espFill then
-		local alpha = math.clamp(S.espFillAlpha or 0.22, 0, 1)
-		f.Transparency = 1 - alpha
-	else
-		f.Transparency = 1
-	end
-end
-
-local function ensureLine(e, index)
-	local o = e.lines[index]
-
-	if not o then
-		local ok, obj = pcall(function()
-			return Drawing.new("Line")
-		end)
-
-		if not (ok and obj) then
-			return nil
-		end
-
+	for k, v in pairs(props or {}) do
 		pcall(function()
-			obj.Thickness = 1
-			obj.Transparency = 1
-			obj.Visible = false
+			obj[k] = v
 		end)
-
-		e.lines[index] = obj
-		o = obj
 	end
 
-	return o
+	pcall(function()
+		obj.Visible = false
+	end)
+
+	return obj
 end
 
-local function ensureSquare(e, index)
-	local o = e.squares[index]
+local function espCreateElements()
+	local e = {
+		box3d = {},
+		skeleton = {},
+		all = {},
+	}
 
-	if not o then
-		local ok, obj = pcall(function()
-			return Drawing.new("Square")
-		end)
+	for i = 1, 12 do
+		e.box3d[i] = espNew("Line", {
+			Thickness = 1,
+			Transparency = 0.6,
+			Color = ESP_BOX_COLOR,
+		})
+	end
 
-		if not (ok and obj) then
-			return nil
+	for i = 1, 14 do
+		e.skeleton[i] = espNew("Line", {
+			Thickness = 1.5,
+			Transparency = 0.8,
+			Color = ESP_SKEL_COLOR,
+		})
+	end
+
+	e.box2d = espNew("Square", {
+		Thickness = 1,
+		Filled = false,
+		Transparency = 1,
+		Color = ESP_BOX_COLOR,
+	})
+	e.healthBg = espNew("Square", {
+		Thickness = 1,
+		Filled = true,
+		Transparency = 0.3,
+		Color = ESP_OUTLINE,
+	})
+	e.healthFill = espNew("Square", {
+		Thickness = 1,
+		Filled = true,
+		Transparency = 0.1,
+		Color = Color3.new(0, 1, 0),
+	})
+	e.name = espNew("Text", {
+		Size = 14,
+		Center = true,
+		Outline = true,
+		OutlineColor = ESP_OUTLINE,
+		Color = ESP_TEXT_COLOR,
+	})
+	e.distance = espNew("Text", {
+		Size = 13,
+		Center = true,
+		Outline = true,
+		OutlineColor = ESP_OUTLINE,
+		Color = ESP_TEXT_COLOR,
+	})
+	e.headCircle = espNew("Circle", {
+		Thickness = 1.5,
+		Filled = false,
+		NumSides = 30,
+		Transparency = 0.8,
+		Color = ESP_BOX_COLOR,
+	})
+
+	for _, l in ipairs(e.box3d) do
+		if l then
+			e.all[#e.all + 1] = l
 		end
-
-		pcall(function()
-			obj.Thickness = 1
-			obj.Filled = false
-			obj.Transparency = 1
-			obj.Visible = false
-		end)
-
-		e.squares[index] = obj
-		o = obj
 	end
-
-	return o
-end
-
-local function ensureText(e, index)
-	local o = e.texts[index]
-
-	if not o then
-		local ok, obj = pcall(function()
-			return Drawing.new("Text")
-		end)
-
-		if not (ok and obj) then
-			return nil
+	for _, l in ipairs(e.skeleton) do
+		if l then
+			e.all[#e.all + 1] = l
 		end
-
-		pcall(function()
-			obj.Center = true
-			obj.Outline = true
-			obj.OutlineColor = Color3.fromRGB(0, 0, 0)
-			obj.Size = 12
-			obj.Transparency = 1
-			obj.Visible = false
-		end)
-
-		e.texts[index] = obj
-		o = obj
 	end
-
-	return o
-end
-
-local function entryFor(char)
-	local e = espPool[char]
-
-	if not e then
-		e = {
-			lines = {},
-			squares = {},
-			texts = {},
-			li = 0,
-			si = 0,
-			ti = 0,
-			root = nil,
-			joints = nil,
-			box = nil,
-			stamp = 0,
-		}
-
-		espPool[char] = e
+	for _, o in ipairs({ e.box2d, e.healthBg, e.healthFill, e.name, e.distance, e.headCircle }) do
+		if o then
+			e.all[#e.all + 1] = o
+		end
 	end
 
 	return e
 end
 
 local function hideAll(e)
-	for _, o in pairs(e.lines) do
+	for _, o in ipairs(e.all) do
 		pcall(function()
 			o.Visible = false
 		end)
 	end
-
-	for _, o in pairs(e.squares) do
-		pcall(function()
-			o.Visible = false
-		end)
-	end
-
-	for _, o in pairs(e.texts) do
-		pcall(function()
-			o.Visible = false
-		end)
-	end
-
-	e.li = 0
-	e.si = 0
-	e.ti = 0
 end
 
 local function destroyEntry(char)
 	local e = espPool[char]
-
 	if not e then
 		return
 	end
 
-	for _, o in pairs(e.lines) do
-		pcall(function()
-			o:Remove()
-		end)
-	end
-
-	for _, o in pairs(e.squares) do
-		pcall(function()
-			o:Remove()
-		end)
-	end
-
-	for _, o in pairs(e.texts) do
+	for _, o in ipairs(e.all) do
 		pcall(function()
 			o:Remove()
 		end)
@@ -2716,265 +2555,425 @@ local function clearEsp()
 	end
 
 	espPool = {}
-	clearBoxes()
 end
 
-local function nextLine(e)
-	e.li = e.li + 1
-	return ensureLine(e, e.li)
-end
-
-local function nextSquare(e)
-	e.si = e.si + 1
-	return ensureSquare(e, e.si)
-end
-
-local function nextText(e)
-	e.ti = e.ti + 1
-	return ensureText(e, e.ti)
-end
-
--- связи скелетона: для R15 и R6 сразу, лишние просто не найдутся
-local SKELETON = {
-	{ { "Head" }, { "UpperTorso", "Torso" } },
-	{ { "UpperTorso" }, { "LowerTorso" } },
-	{ { "Torso" }, { "HumanoidRootPart" } },
-	{ { "UpperTorso", "Torso" }, { "LeftUpperArm", "Left Arm" } },
-	{ { "LeftUpperArm", "Left Arm" }, { "LeftLowerArm" } },
-	{ { "LeftLowerArm" }, { "LeftHand" } },
-	{ { "UpperTorso", "Torso" }, { "RightUpperArm", "Right Arm" } },
-	{ { "RightUpperArm", "Right Arm" }, { "RightLowerArm" } },
-	{ { "RightLowerArm" }, { "RightHand" } },
-	{ { "LowerTorso", "Torso" }, { "LeftUpperLeg", "Left Leg" } },
-	{ { "LeftUpperLeg", "Left Leg" }, { "LeftLowerLeg" } },
-	{ { "LeftLowerLeg" }, { "LeftFoot" } },
-	{ { "LowerTorso", "Torso" }, { "RightUpperLeg", "Right Leg" } },
-	{ { "RightUpperLeg", "Right Leg" }, { "RightLowerLeg" } },
-	{ { "RightLowerLeg" }, { "RightFoot" } },
-}
-
-local function resolvePart(char, names)
-	for _, name in ipairs(names) do
-		local p = char:FindFirstChild(name)
-
-		if p and p:IsA("BasePart") then
-			return p
-		end
+-- Части ищутся один раз на персонажа: пока жив тот же Character,
+-- FindFirstChild каждый кадр не нужен.
+local function espParts(e, char)
+	if e.parts and e.char == char then
+		return e.parts
 	end
 
-	return nil
-end
+	local hrp = char:FindFirstChild("HumanoidRootPart")
+	local head = char:FindFirstChild("Head")
+	local hum = char:FindFirstChildOfClass("Humanoid")
 
-local function project(cam, pos)
-	local v = cam:WorldToViewportPoint(pos)
-
-	if v.Z <= 0 then
+	if not (hrp and head and hum) then
 		return nil
 	end
 
-	return Vector2.new(v.X, v.Y), v.Z
-end
+	local p = { Head = head, Hum = hum, HRP = hrp }
 
--- Кэш костей: пересобираем раз в секунду, чтобы не искать части каждый кадр.
-local function ensureRig(e, char)
-	local now = os.clock()
-	local root = char:FindFirstChild("HumanoidRootPart")
-	local head = char:FindFirstChild("Head")
-	local feet = resolvePart(char, { "LeftFoot", "RightFoot", "Left Leg", "Right Leg" })
+	-- R15
+	p.UpperTorso = char:FindFirstChild("UpperTorso")
+	p.LowerTorso = char:FindFirstChild("LowerTorso")
+	p.LeftUpperArm = char:FindFirstChild("LeftUpperArm")
+	p.RightUpperArm = char:FindFirstChild("RightUpperArm")
+	p.LeftLowerArm = char:FindFirstChild("LeftLowerArm")
+	p.RightLowerArm = char:FindFirstChild("RightLowerArm")
+	p.LeftUpperLeg = char:FindFirstChild("LeftUpperLeg")
+	p.RightUpperLeg = char:FindFirstChild("RightUpperLeg")
+	p.LeftLowerLeg = char:FindFirstChild("LeftLowerLeg")
+	p.RightLowerLeg = char:FindFirstChild("RightLowerLeg")
+	p.LeftHand = char:FindFirstChild("LeftHand")
+	p.RightHand = char:FindFirstChild("RightHand")
+	p.LeftFoot = char:FindFirstChild("LeftFoot")
+	p.RightFoot = char:FindFirstChild("RightFoot")
 
-	if e.joints and e.root == root and e.head == head and e.feet == feet and now - e.stamp < 1 then
-		return
+	-- R6 fallback
+	if not p.UpperTorso then
+		p.UpperTorso = char:FindFirstChild("Torso")
+		p.LowerTorso = char:FindFirstChild("Torso")
+		p.LeftUpperArm = char:FindFirstChild("Left Arm")
+		p.RightUpperArm = char:FindFirstChild("Right Arm")
+		p.LeftUpperLeg = char:FindFirstChild("Left Leg")
+		p.RightUpperLeg = char:FindFirstChild("Right Leg")
+		p.LeftLowerLeg = char:FindFirstChild("Left Leg")
+		p.RightLowerLeg = char:FindFirstChild("Right Leg")
 	end
 
-	e.root = root
-	e.head = head
-	e.feet = feet
-	e.stamp = now
-	e.joints = {}
+	e.parts = p
+	e.char = char
+	return p
+end
 
-	for _, pair in ipairs(SKELETON) do
-		local a = resolvePart(char, pair[1])
-		local b = resolvePart(char, pair[2])
+local function espAlive(char)
+	if not char then
+		return false
+	end
 
-		if a and b and a ~= b then
-			e.joints[#e.joints + 1] = { a, b }
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	return hum and hum.Health > 0
+end
+
+-- 3D-коробка: 8 точек, 12 рёбер. Как в optimiesp.lua.
+local function draw3DBox(e, parts, visible, distance)
+	local lines = e.box3d
+
+	if not visible or distance < 4 then
+		for i = 1, 12 do
+			if lines[i] then
+				lines[i].Visible = false
+			end
 		end
-	end
-end
-
-local function drawLine(e, from, to, color, thickness, transparency)
-	local o = nextLine(e)
-	if not o then
 		return
 	end
-
-	pcall(function()
-		o.From = from
-		o.To = to
-		o.Color = color
-		o.Thickness = thickness or 1
-		o.Transparency = transparency or 0
-		o.Visible = true
-	end)
-end
-
-local function drawBar(e, pos, size, color, filled)
-	local o = nextSquare(e)
-	if not o then
-		return
-	end
-
-	pcall(function()
-		o.Position = pos
-		o.Size = size
-		o.Color = color
-		o.Filled = filled and true or false
-		o.Thickness = 1
-		o.Transparency = filled and 0.05 or 0.5
-		o.Visible = true
-	end)
-end
-
-local function drawText(e, pos, text, color, size)
-	local o = nextText(e)
-	if not o then
-		return
-	end
-
-	pcall(function()
-		o.Position = pos
-		o.Text = text
-		o.Color = color or DEFAULT_TINT
-		o.Size = size or 12
-		o.Visible = true
-	end)
-end
-
-local function updateEsp(dt)
-	if not S.esp then
-		if next(espPool) ~= nil or next(espBoxes) ~= nil then
-			clearEsp()
-		end
-
-		return
-	end
-
-	if not S.espBox and next(espBoxes) ~= nil then
-		clearBoxes()
-	end
-
-	espTimer = espTimer + dt
-	if espTimer < 0.06 then
-		return
-	end
-	espTimer = 0
 
 	local cam = Workspace.CurrentCamera
 	if not cam then
 		return
 	end
 
-	local viewport = cam.ViewportSize
-	local tint = espTint()
+	local hrp = parts.HRP
+	local head = parts.Head
+
+	local bottom = hrp.Position.Y - (hrp.Size.Y / 2) - 3
+	local top = head.Position.Y + (head.Size.Y / 2)
+	local heightY = top - bottom
+
+	local widthX = math.max(hrp.Size.X, 2.2)
+	local widthZ = math.max(hrp.Size.Z, 2.2)
+
+	local pos = hrp.Position
+	local center = Vector3.new(pos.X, (top + bottom) / 2, pos.Z)
+	local sx, sy, sz = widthX / 2, heightY / 2, widthZ / 2
+
+	local c = {}
+
+	local function add(x, y, z)
+		local sp, on = cam:WorldToViewportPoint(
+			Vector3.new(center.X + x * sx, center.Y + y * sy, center.Z + z * sz)
+		)
+		c[#c + 1] = { v = Vector2.new(sp.X, sp.Y), on = on }
+	end
+
+	add(-1, -1, -1)
+	add(1, -1, -1)
+	add(1, -1, 1)
+	add(-1, -1, 1)
+	add(-1, 1, -1)
+	add(1, 1, -1)
+	add(1, 1, 1)
+	add(-1, 1, 1)
+
+	local edges = {
+		{ 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 1 },
+		{ 5, 6 }, { 6, 7 }, { 7, 8 }, { 8, 5 },
+		{ 1, 5 }, { 2, 6 }, { 3, 7 }, { 4, 8 },
+	}
+
+	for i = 1, 12 do
+		local edge = edges[i]
+		local a, b = c[edge[1]], c[edge[2]]
+		local line = lines[i]
+
+		if line then
+			if a and b and a.on and b.on then
+				local v1, v2 = a.v, b.v
+
+				if (v1 - v2).Magnitude > 2000 then
+					line.Visible = false
+				else
+					line.From = v1
+					line.To = v2
+					line.Visible = true
+				end
+			else
+				line.Visible = false
+			end
+		end
+	end
+end
+
+-- Скелетон: 14 линий по костям, как в optimiesp.lua.
+local function drawSkeleton(e, parts, visible, distance)
+	local lines = e.skeleton
+
+	if not visible or distance < 3 then
+		for i = 1, 14 do
+			if lines[i] then
+				lines[i].Visible = false
+			end
+		end
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+
+	local head = parts.Head
+	local ut = parts.UpperTorso
+	local lt = parts.LowerTorso
+	local lua_ = parts.LeftUpperArm
+	local rua = parts.RightUpperArm
+	local lla = parts.LeftLowerArm
+	local rla = parts.RightLowerArm
+	local lul = parts.LeftUpperLeg
+	local rul = parts.RightUpperLeg
+	local lll = parts.LeftLowerLeg
+	local rll = parts.RightLowerLeg
+	local lh = parts.LeftHand
+	local rh = parts.RightHand
+	local lf = parts.LeftFoot
+	local rf = parts.RightFoot
+
+	local neck = ut and ut.Position or (lt and lt.Position)
+	local pelvis = lt and lt.Position or (ut and ut.Position - Vector3.new(0, ut.Size.Y / 2, 0))
+
+	local luaPos = lua_ and lua_.Position
+	local ruaPos = rua and rua.Position
+	local lulPos = lul and lul.Position
+	local rulPos = rul and rul.Position
+	local llaPos = lla and lla.Position
+	local rlaPos = rla and rla.Position
+	local lllPos = lll and lll.Position
+	local rllPos = rll and rll.Position
+
+	local leftElbow = (luaPos and llaPos) and ((luaPos + llaPos) / 2) or luaPos
+	local rightElbow = (ruaPos and rlaPos) and ((ruaPos + rlaPos) / 2) or ruaPos
+	local leftKnee = (lulPos and lllPos) and ((lulPos + lllPos) / 2) or lulPos
+	local rightKnee = (rulPos and rllPos) and ((rulPos + rllPos) / 2) or rulPos
+
+	local leftHandP = lh and lh.Position or llaPos
+	local rightHandP = rh and rh.Position or rlaPos
+	local leftFootP = lf and lf.Position or lllPos
+	local rightFootP = rf and rf.Position or rllPos
+
+	local segments = {
+		{ head.Position, neck },
+		{ neck, pelvis },
+		{ neck, luaPos },
+		{ neck, ruaPos },
+		{ luaPos, leftElbow },
+		{ ruaPos, rightElbow },
+		{ leftElbow, leftHandP },
+		{ rightElbow, rightHandP },
+		{ pelvis, lulPos },
+		{ pelvis, rulPos },
+		{ lulPos, leftKnee },
+		{ rulPos, rightKnee },
+		{ leftKnee, leftFootP },
+		{ rightKnee, rightFootP },
+	}
+
+	for i = 1, 14 do
+		local seg = segments[i]
+		local line = lines[i]
+		local p1, p2 = seg[1], seg[2]
+
+		if line then
+			if p1 and p2 then
+				local s1, on1 = cam:WorldToViewportPoint(p1)
+				local s2, on2 = cam:WorldToViewportPoint(p2)
+
+				if on1 and on2 then
+					local v1 = Vector2.new(s1.X, s1.Y)
+					local v2 = Vector2.new(s2.X, s2.Y)
+
+					if (v1 - v2).Magnitude < 2000 then
+						line.From = v1
+						line.To = v2
+						line.Visible = true
+					else
+						line.Visible = false
+					end
+				else
+					line.Visible = false
+				end
+			else
+				line.Visible = false
+			end
+		end
+	end
+end
+
+local function updatePlayerEsp(e, plr, camPos)
+	local char = plr.Character
+
+	if not (char and espAlive(char)) then
+		hideAll(e)
+		return
+	end
+
+	local parts = espParts(e, char)
+	if not parts then
+		hideAll(e)
+		return
+	end
+
+	local distance = (parts.HRP.Position - camPos).Magnitude
+
+	if distance > S.espRange then
+		hideAll(e)
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		hideAll(e)
+		return
+	end
+
+	local _, rootOn = cam:WorldToViewportPoint(parts.HRP.Position)
+	if not rootOn then
+		hideAll(e)
+		return
+	end
+
+	local topPos = parts.Head.Position + Vector3.new(0, parts.Head.Size.Y / 2, 0)
+	local botPos = parts.HRP.Position - Vector3.new(0, parts.HRP.Size.Y / 2 + 3, 0)
+	local topScreen, topOn = cam:WorldToViewportPoint(topPos)
+	local botScreen, botOn = cam:WorldToViewportPoint(botPos)
+
+	if not (topOn and botOn) then
+		hideAll(e)
+		return
+	end
+
+	local height = math.abs(topScreen.Y - botScreen.Y)
+	local width = height * 0.5
+	local x = topScreen.X - width / 2
+	local y = topScreen.Y
+
+	local inRange = (height >= 5 and height <= 800)
+
+	if not inRange then
+		if e.box2d then
+			e.box2d.Visible = false
+		end
+		for i = 1, 12 do
+			if e.box3d[i] then
+				e.box3d[i].Visible = false
+			end
+		end
+		for i = 1, 14 do
+			if e.skeleton[i] then
+				e.skeleton[i].Visible = false
+			end
+		end
+		if e.headCircle then
+			e.headCircle.Visible = false
+		end
+	else
+		-- 2D-коробка
+		if e.box2d then
+			e.box2d.Visible = S.espBox == true
+
+			if S.espBox then
+				e.box2d.Size = Vector2.new(width, height)
+				e.box2d.Position = Vector2.new(x, y)
+			end
+		end
+
+		draw3DBox(e, parts, S.espBox3d, distance)
+		drawSkeleton(e, parts, S.espSkeleton, distance)
+
+		-- круг на голове
+		if e.headCircle then
+			e.headCircle.Visible = S.espHeadCircle == true
+
+			if S.espHeadCircle then
+				local headScreen, headOn = cam:WorldToViewportPoint(parts.Head.Position)
+
+				if headOn then
+					e.headCircle.Position = Vector2.new(headScreen.X, headScreen.Y)
+					e.headCircle.Radius = math.max(height * 0.13, 6)
+				else
+					e.headCircle.Visible = false
+				end
+			end
+		end
+	end
+
+	-- вертикальный HP-бар слева
+	if inRange and e.healthBg and e.healthFill then
+		e.healthBg.Visible = S.espHealth == true
+		e.healthFill.Visible = S.espHealth == true
+
+		if S.espHealth then
+			local hpPct = math.clamp(parts.Hum.Health / parts.Hum.MaxHealth, 0, 1)
+			local barW = 5
+			local barH = math.min(height, 400)
+			local barX = x - barW - 5
+			local barY = y
+
+			e.healthBg.Size = Vector2.new(barW, barH)
+			e.healthBg.Position = Vector2.new(barX, barY)
+
+			e.healthFill.Color = Color3.fromRGB(
+				math.floor(255 * (1 - hpPct)),
+				math.floor(255 * hpPct),
+				0
+			)
+			e.healthFill.Size = Vector2.new(barW - 2, barH * hpPct)
+			e.healthFill.Position = Vector2.new(barX + 1, barY + (barH * (1 - hpPct)))
+		end
+	end
+
+	-- ник и дистанция
+	if e.name and e.distance then
+		e.name.Visible = S.espTags == true
+		e.distance.Visible = S.espTags == true
+
+		if S.espTags then
+			e.name.Text = plr.Name
+			e.name.Position = Vector2.new(x + width / 2, y - 18)
+
+			e.distance.Text = string.format("[%d]", math.floor(distance))
+			e.distance.Position = Vector2.new(x + width / 2, y + math.min(height, 400) + 4)
+		end
+	end
+end
+
+local function updateEsp(dt)
+	if not S.esp then
+		if next(espPool) ~= nil then
+			clearEsp()
+		end
+		return
+	end
+
+	if not hasDrawing then
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+
+	local camPos = cam.CFrame.Position
 	local seen = {}
-	local seenBoxes = {}
 
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= player then
-			local char = plr.Character
-			local hum = char and char:FindFirstChildOfClass("Humanoid")
-			local root = char and char:FindFirstChild("HumanoidRootPart")
+			local sameTeam = S.espTeam and player.Team ~= nil and plr.Team == player.Team
 
-			if char and hum and root and hum.Health > 0 then
-				local dist = (root.Position - cam.CFrame.Position).Magnitude
+			if not sameTeam then
+				local char = plr.Character
 
-				if dist <= S.espRange then
-					seenBoxes[char] = true
-					updateBox(char, tint, dist)
+				if char then
+					local e = espPool[char]
 
-					local rootScreen = project(cam, root.Position)
-
-					if rootScreen
-						and rootScreen.X > -600 and rootScreen.X < viewport.X + 600
-						and rootScreen.Y > -600 and rootScreen.Y < viewport.Y + 600
-					then
-						seen[char] = true
-						local e = entryFor(char)
-						hideAll(e)
-						ensureRig(e, char)
-
-						local head = e.head
-						local minX, minY, maxX, maxY = nil, nil, nil, nil
-
-						local function addPoint(p)
-							if not p then
-								return
-							end
-
-							minX = minX and math.min(minX, p.X) or p.X
-							minY = minY and math.min(minY, p.Y) or p.Y
-							maxX = maxX and math.max(maxX, p.X) or p.X
-							maxY = maxY and math.max(maxY, p.Y) or p.Y
-						end
-
-						-- 6 проекций вместо сотни: верх головы, бока головы,
-						-- низ стоп и бока корня. Бокс на всю фигуру и не дёргается.
-						if head then
-							local headHalf = head.Size.Y * 0.5
-							local headRight = head.CFrame.RightVector * (head.Size.X * 0.5)
-							addPoint(project(cam, head.Position + Vector3.new(0, headHalf, 0)))
-							addPoint(project(cam, head.Position + headRight))
-							addPoint(project(cam, head.Position - headRight))
-						end
-
-						local feet = e.feet or root
-						addPoint(project(cam, feet.Position - Vector3.new(0, feet.Size.Y * 0.5, 0)))
-
-						local rootRight = root.CFrame.RightVector * (root.Size.X * 0.5)
-						addPoint(project(cam, root.Position + rootRight))
-						addPoint(project(cam, root.Position - rootRight))
-
-						if minX and maxX and maxX - minX > 2 and maxY - minY > 2 then
-							local w = maxX - minX
-							local h = maxY - minY
-
-							if S.espSkeleton and e.joints then
-								for i = 1, #e.joints do
-									local pair = e.joints[i]
-									local pa = project(cam, pair[1].Position)
-									local pb = project(cam, pair[2].Position)
-
-									if pa and pb then
-										drawLine(e, pa, pb, tint, 1, 0.2)
-									end
-								end
-							end
-
-							local pct = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
-
-							if S.espHealth then
-								local bx = minX - 6
-								drawBar(e, Vector2.new(bx, minY), Vector2.new(2, h), Color3.fromRGB(8, 8, 12), true)
-								drawBar(
-									e,
-									Vector2.new(bx, minY + h * (1 - pct)),
-									Vector2.new(2, math.max(h * pct, 1)),
-									hpColor(pct),
-									true
-								)
-							end
-
-							if S.espTags then
-								drawText(
-									e,
-									Vector2.new(minX + w / 2, minY - 15),
-									char.Name .. "  ·  " .. math.floor(dist) .. " м",
-									tint,
-									12
-								)
-							end
-						end
+					if not e then
+						e = espCreateElements()
+						espPool[char] = e
 					end
+
+					seen[char] = true
+					updatePlayerEsp(e, plr, camPos)
 				end
 			end
 		end
@@ -2983,13 +2982,6 @@ local function updateEsp(dt)
 	for char in pairs(espPool) do
 		if not seen[char] or not char.Parent then
 			destroyEntry(char)
-		end
-	end
-
-	for char, data in pairs(espBoxes) do
-		if not seenBoxes[char] or not char.Parent then
-			destroyBoxData(data)
-			espBoxes[char] = nil
 		end
 	end
 end
@@ -3762,10 +3754,10 @@ end)()
 
 -- ===================== НОУКЛИП + T-ПОЗА =====================
 --
--- Полёт сквозь стены. T-поза и разморозка анимаций — отдельные тумблеры:
+-- Полёт сквозь стены. T-поза включается вместе с NoClip, отдельного тумблера нет:
 --   * у всех частей CanCollide = false — сквозь стены;
 --   * PlatformStand + AutoRotate = false — игра не тащит и не крутит;
---   * T-поза (если включена) — руки в стороны, персонаж смотрит в камеру;
+--   * T-поза — руки в стороны, персонаж смотрит в камеру;
 --   * ПКМ (если включена разморозка) — анимации играют, персонаж смотрит
 --     вперёд, пока кнопка зажата;
 --   * движение плавное: скорость подтягивается к нужной, а не прыгает.
@@ -3832,7 +3824,7 @@ end
 local function setNoclip(on)
 	S.noclip = on
 
-	-- T-поза теперь отдельный тумблер: кому надо — включит, кому нет — выключит
+	-- T-поза живёт вместе с NoClip: включил полёт — включилась поза
 	S.rmbUnfreezeActive = false
 	S.tpose = on and S.tposeEnabled and true or false
 	S.freezeAnim = on
@@ -4592,6 +4584,9 @@ local refreshFov = EXTRA.refreshFov
 local updateFov = EXTRA.updateFov
 local updateMovement = EXTRA.updateMovement
 
+-- заполняется ниже, когда создаются экранные кнопки биндов
+local refreshMobileBinds = nil
+
 local UI = (function()
 
 -- ===================== МЕНЮ (GTC NEO) =====================
@@ -4639,46 +4634,31 @@ end
 local baseScale = fitScale()
 windowScale.Scale = baseScale
 
+-- На телефоне ставим меню по центру: фиксированные 40,40 при уменьшенном
+-- масштабе уводили низ карточки за экран.
+local function centerWindowOnTouch()
+	if not IS_TOUCH then
+		return
+	end
+
+	local cam = Workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local sw = CARD_W * baseScale
+	local sh = (CARD_H + 10) * baseScale
+
+	window.Position = UDim2.fromOffset(
+		math.max(8, (vp.X - sw) * 0.5),
+		math.max(8, (vp.Y - sh) * 0.5)
+	)
+end
+
+centerWindowOnTouch()
+
 -- На телефоне клавиши Insert нет: без экранной кнопки меню после закрытия
 -- не открыть. Кнопка видна только на тач-устройствах и только когда меню
 -- закрыто; на ПК её нет.
 local setMenuOpen
 local menuButton = nil
-
-if UserInputService.TouchEnabled then
-	menuButton = Instance.new("TextButton")
-	menuButton.Name = "CastMenuButton"
-	menuButton.AnchorPoint = Vector2.new(0, 1)
-	menuButton.Size = UDim2.fromOffset(52, 52)
-	menuButton.Position = UDim2.new(0, 16, 1, -18)
-	menuButton.BackgroundColor3 = PANEL
-	menuButton.BackgroundTransparency = 0.05
-	menuButton.BorderSizePixel = 0
-	menuButton.AutoButtonColor = false
-	menuButton.Text = "≡"
-	menuButton.Font = Enum.Font.GothamBlack
-	menuButton.TextSize = 26
-	menuButton.TextColor3 = ACCENT
-	menuButton.ZIndex = 40
-	menuButton.Visible = false
-	menuButton.Parent = gui
-
-	local menuButtonCorner = Instance.new("UICorner")
-	menuButtonCorner.CornerRadius = UDim.new(0, 14)
-	menuButtonCorner.Parent = menuButton
-
-	local menuButtonStroke = Instance.new("UIStroke")
-	menuButtonStroke.Color = Color3.fromRGB(255, 255, 255)
-	menuButtonStroke.Thickness = 1
-	menuButtonStroke.Transparency = 0.55
-	menuButtonStroke.Parent = menuButton
-
-	menuButton.MouseButton1Click:Connect(function()
-		if setMenuOpen then
-			setMenuOpen(true)
-		end
-	end)
-end
 
 local shadow = Instance.new("Frame")
 shadow.Size = UDim2.fromOffset(CARD_W, CARD_H)
@@ -5939,39 +5919,9 @@ local function addKeybind(text, getText, onClick)
 	return paint
 end
 
+-- Подсказки в ПК-версии скрыты: меню должно быть коротким и без текста.
 local function addNote(text)
-	if not currentSection then
-		return
-	end
-
-	local row = Instance.new("Frame")
-	row.Size = UDim2.new(1, 0, 0, 0)
-	row.AutomaticSize = Enum.AutomaticSize.Y
-	row.BackgroundTransparency = 1
-	row.LayoutOrder = nextOrder()
-	row.Parent = currentSection
-
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 10)
-	pad.PaddingRight = UDim.new(0, 8)
-	pad.PaddingTop = UDim.new(0, 2)
-	pad.PaddingBottom = UDim.new(0, 2)
-	pad.Parent = row
-
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 0, 0)
-	label.AutomaticSize = Enum.AutomaticSize.Y
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 10
-	label.TextColor3 = DIM
-	label.TextWrapped = true
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextYAlignment = Enum.TextYAlignment.Top
-	label.Text = text
-	label.Parent = row
-
-	closeGrid()
+	return
 end
 
 local function addDivider()
@@ -6134,6 +6084,10 @@ function setMenuOpen(open)
 		menuButton.Visible = not open
 	end
 
+	if refreshMobileBinds then
+		refreshMobileBinds()
+	end
+
 	if open then
 		windowScale.Scale = baseScale * 0.94
 		TweenService:Create(
@@ -6149,6 +6103,7 @@ pcall(function()
 	Workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
 		baseScale = fitScale()
 		windowScale.Scale = baseScale
+		centerWindowOnTouch()
 	end)
 end)
 
@@ -8524,68 +8479,90 @@ local function moveActive()
 	return S.noclip or INVIS.enabled()
 end
 
+local lastPos = nil
+local lastAt = 0
+
+-- Любой скачок позиции сверх обычного шага сразу откатывается.
+-- Никакого порога в настройках нет: раньше сравнивали с 80 студами,
+-- теперь считаем нормальный шаг за кадр и ловим всё, что его больше.
 local function sample()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 
 	if not (char and hum and root) or hum.Health <= 0 then
-		safeCF, safeChar = nil, nil
-		return
-	end
-
-	if safeChar ~= char then
-		safeChar = char
-		safeCF = root.CFrame
-		return
-	end
-
-	if not state.enabled or not state.anchor or not moveActive() then
-		safeCF = root.CFrame
+		safeCF, safeChar, lastPos = nil, nil, nil
 		return
 	end
 
 	local now = os.clock()
 
-	-- во фрикаме не мешаем выстрелу и полёту камеры
-	if INVIS.enabled() then
-		if now < (INVIS.state.burstUntil or 0) then
-			safeCF = root.CFrame
-			return
-		end
-
-		if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
-			safeCF = root.CFrame
-			return
-		end
+	if safeChar ~= char then
+		safeChar = char
+		safeCF = root.CFrame
+		lastPos = root.Position
+		lastAt = now
+		return
 	end
 
-	-- в транспорте/на сиденье телепорт — это нормально
+	if not state.enabled then
+		safeCF = root.CFrame
+		lastPos = root.Position
+		lastAt = now
+		return
+	end
+
+	-- в транспорте/на сиденье позицию меняет игра — не трогаем
 	if hum.Sit or hum.SeatPart then
+		safeCF = root.CFrame
+		lastPos = root.Position
+		lastAt = now
+		return
+	end
+
+	-- свой полёт и призрачный режим — это не аномалия
+	if moveActive() or S.freecam then
+		safeCF = root.CFrame
+		lastPos = root.Position
+		lastAt = now
+		return
+	end
+
+	if not lastPos then
+		lastPos = root.Position
+		lastAt = now
 		safeCF = root.CFrame
 		return
 	end
 
-	if now < cooldownUntil then
+	local dt = math.clamp(now - lastAt, 0.001, 0.35)
+	local moved = (root.Position - lastPos).Magnitude
+
+	-- нормальный шаг: скорость ходьбы или текущая скорость падения
+	local speed = math.max(hum.WalkSpeed or 16, 16)
+	local vel = root.AssemblyLinearVelocity.Magnitude
+
+	if vel > speed then
+		speed = vel
+	end
+
+	local allowed = speed * dt * 2 + 3
+
+	if moved > allowed then
+		root.CFrame = safeCF
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		state.restored = state.restored + 1
+		state.lastBlocked = moved
+		noteEvent("телепорт отменён: " .. math.floor(moved) .. " студ")
+		lastPos = root.Position
+		lastAt = os.clock()
 		return
 	end
 
-	if safeCF then
-		local delta = (root.Position - safeCF.Position).Magnitude
-
-		if delta > (state.threshold or 80) then
-			root.CFrame = safeCF
-			root.AssemblyLinearVelocity = Vector3.zero
-			root.AssemblyAngularVelocity = Vector3.zero
-			state.restored = state.restored + 1
-			state.lastBlocked = delta
-			cooldownUntil = now + 0.2
-			noteEvent("телепорт отменён: " .. math.floor(delta) .. " студ")
-			return
-		end
-	end
-
 	safeCF = root.CFrame
+	lastPos = root.Position
+	lastAt = now
 end
 
 -- ===================== HUD СПРАВА СВЕРХУ =====================
@@ -8782,8 +8759,8 @@ end
 
 local function setEnabled(on)
 	state.enabled = on and true or false
-	state.anchor = S.bypassAnchor ~= false
-	state.threshold = S.bypassThreshold or 80
+	state.anchor = true
+	state.threshold = 0
 	state.hookOn = S.bypassReports == true
 	S.bypass = state.enabled
 	safeCF, safeChar = nil, nil
@@ -9642,26 +9619,6 @@ end, function(v)
 	S.flySpeed = v
 end)
 
-addToggle("T-поза (руки в стороны, смотреть в камеру)", function()
-	return S.tposeEnabled
-end, function(v)
-	S.tposeEnabled = v
-
-	if S.noclip and not S.rmbUnfreezeActive then
-		pcall(setTPose, v)
-	end
-end)
-
-addToggle("T-поза: копии рук (если моторы не работают)", function()
-	return S.tposeForceGhost
-end, function(v)
-	S.tposeForceGhost = v
-
-	if S.tpose and S.noclip and not S.rmbUnfreezeActive then
-		pcall(setTPose, true)
-	end
-end)
-
 addToggle("ПКМ: разморозить анимации и смотреть вперёд", function()
 	return S.rmbUnfreeze
 end, function(v)
@@ -9675,8 +9632,8 @@ end)
 tposeStatus = addStatus()
 updateTPoseStatus()
 
-addNote("Полёт сквозь стены. T-поза теперь отдельным тумблером: включена — руки в стороны и персонаж смотрит в камеру; выключена — руки обычные.")
-addNote("ПКМ в ноуклипе — разморозка: пока держишь, анимации играют и персонаж смотрит вперёд. Отпустил — снова заморозка и T-поза (если включена).")
+addNote("Полёт сквозь стены. T-поза включается вместе с NoClip и выключается вместе с ним — отдельного тумблера нет.")
+addNote("ПКМ в ноуклипе — разморозка: пока держишь, анимации играют и персонаж смотрит вперёд. Отпустил — снова заморозка и T-поза.")
 addNote("WASD — полёт, Space / Ctrl — вверх и вниз, Shift — быстрее, Alt — медленнее.")
 
 addSection("INVISIBLE", "MOVEMENT")
@@ -9907,43 +9864,8 @@ end, function(v)
 end)
 
 addNote("Наводка видимая: скрипт двигает настоящую мышь (mousemoverel), камера доворачивается сама. Если mousemoverel нет или игра его игнорирует — аим сам перейдёт на поворот камеры.")
-addNote("Держи ЛКМ, чтобы аим работал. «Работать без ЛКМ» — то же самое, но постоянно. На телефоне аим работает сразу: ЛКМ там нет.")
+addNote("Держи ЛКМ, чтобы аим работал. «Работать без ЛКМ» — то же самое, но постоянно.")
 addNote("Триггер-бот жмёт ЛКМ сам, когда прицел уже на цели. Предикция — упреждение по скорости цели, для бегущих и летящих.")
-
-addButton("ДИАГНОСТИКА АИМА (вывод в F9)", function()
-	local lines = {}
-
-	local function add(s)
-		lines[#lines + 1] = tostring(s)
-	end
-
-	add("=== CastDLC / аим: диагностика ===")
-	add("аим = " .. tostring(S.aim))
-	add("mousemoverel = " .. type(mousemoverel))
-	add("touchOnly = " .. tostring(touchOnly) .. " · mouseEnabled = " .. tostring(UserInputService.MouseEnabled))
-	add("menuOpen = " .. tostring(S.menuOpen) .. " · freecam = " .. tostring(S.freecam))
-	add("ЛКМ = " .. tostring(UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1))
-		.. " · ПКМ = " .. tostring(UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)))
-
-	local cam = Workspace.CurrentCamera
-	if cam then
-		add("камера: type = " .. tostring(cam.CameraType) .. " · FOV = " .. tostring(cam.FieldOfView))
-	end
-	add("цель = " .. tostring(AIM.aim.targetChar and AIM.aim.targetChar.Name))
-	add("игроков = " .. tostring(#Players:GetPlayers()))
-	add("FOV аима = " .. tostring(S.aimFov) .. " · дистанция = " .. tostring(S.aimDistance))
-
-	if type(identifyexecutor) == "function" then
-		local okId, name = pcall(identifyexecutor)
-		add("экзекьютор = " .. tostring(okId and name or "?"))
-	end
-
-	for _, l in ipairs(lines) do
-		print(l)
-	end
-
-	warn("CastDLC: диагностика аима выведена в консоль (F9). Скопируй строки от '===' до 'экзекьютор'.")
-end)
 
 addSection("ЧАСТИ ТЕЛА", "AIM")
 
@@ -10161,22 +10083,22 @@ end, function(v)
 	setEsp(v)
 end)
 
-addToggle("3D-бокс", function()
+addToggle("2D-коробка", function()
 	return S.espBox
 end, function(v)
 	S.espBox = v
 end)
 
-addToggle("Заливка бокса", function()
-	return S.espFill
+addToggle("3D-коробка (линии)", function()
+	return S.espBox3d
 end, function(v)
-	S.espFill = v
+	S.espBox3d = v
 end)
 
-addSlider("Плотность заливки", 0, 100, "%", function()
-	return S.espFillAlpha * 100
+addToggle("Круг на голове", function()
+	return S.espHeadCircle
 end, function(v)
-	S.espFillAlpha = v / 100
+	S.espHeadCircle = v
 end)
 
 addToggle("Скелетон", function()
@@ -10185,7 +10107,13 @@ end, function(v)
 	S.espSkeleton = v
 end)
 
-addToggle("Ники", function()
+addToggle("Не рисовать своих по команде", function()
+	return S.espTeam
+end, function(v)
+	S.espTeam = v
+end)
+
+addToggle("Ники и дистанция", function()
 	return S.espTags
 end, function(v)
 	S.espTags = v
@@ -10197,15 +10125,17 @@ end, function(v)
 	S.espHealth = v
 end)
 
-addSlider("Дистанция ESP", 50, 2000, "", function()
+addSlider("Дистанция ESP", 50, 3000, "", function()
 	return S.espRange
 end, function(v)
 	S.espRange = v
 end)
 
-addNote("3D-бокс — настоящий объёмный хитбокс вокруг модели: тонкие рёбра, по умолчанию без заливки. Заливка включается тумблером, её плотность — слайдером.")
-addNote("Скелетон, ник и HP-бар рисуются через Drawing и видны сквозь стены. Цвет бокса и линий берётся из атмосферы.")
-addNote("Если в сборке нет Drawing, 3D-бокс всё равно работает; скелетон, ник и HP-бар просто не рисуются.")
+addNote("3D-коробка линиями по реальным габаритам персонажа, 2D-коробка вокруг модели, скелетон по костям, вертикальный HP-бар слева от цели.")
+addNote("Ник рисуется над головой, дистанция — под коробкой, круг — на голове. Всё видно сквозь стены.")
+addNote("Цвета фиксированные, как в исходном ESP: коробка и круг голубые, скелетон и текст белые.")
+addNote("Объекты Drawing создаются один раз на персонажа и переиспользуются, поэтому ESP не нагружает кадр.")
+addNote("Дистанция по умолчанию 3000 — дальше цели просто не рисуются. Свои по команде скрываются галкой выше.")
 
 addSection("ИНФО", "WORLD")
 
@@ -10347,9 +10277,6 @@ addBindRow("Ложная анимация (вид)", "fakeanim")
 addBindRow("Анимация ходьбы: применить", "animwalk")
 addBindRow("Анимации: сбросить", "animreset")
 
-addNote("Нажми на строку и потом нужную клавишу. Esc — отменить захват. «—» значит, что бинда нет.")
-addNote("WASD, Space, Ctrl, Shift и Alt всегда заняты полётом внутри ноуклипа — их лучше не назначать.")
-
 addPresetRow({
 	{ text = "Сбросить бинды", onClick = function()
 		S.binds = { menu = Enum.KeyCode.Insert }
@@ -10421,24 +10348,6 @@ end, function(v)
 	for _, f in ipairs(refreshers) do
 		pcall(f)
 	end
-end)
-
-addToggle("Держать позицию при телепорте", function()
-	return S.bypassAnchor
-end, function(v)
-	BYPASS.setAnchor(v)
-
-	for _, f in ipairs(refreshers) do
-		pcall(f)
-	end
-end)
-
-addSlider("Порог телепорта, студ", 30, 400, "", function()
-	return S.bypassThreshold
-end, function(v)
-	S.bypassThreshold = v
-	BYPASS.state.threshold = v
-	BYPASS.refresh()
 end)
 
 addToggle("Блокировать репорты (старый __namecall)", function()
@@ -10658,10 +10567,11 @@ addButton("СБРОСИТЬ ВСЁ", function()
 	S.jumpEnabled = false
 	S.espTags = true
 	S.espBox = true
-	S.espFill = false
-	S.espFillAlpha = 0.22
 	S.espSkeleton = true
 	S.espHealth = true
+	S.espBox3d = true
+	S.espHeadCircle = true
+	S.espTeam = false
 	S.aim = false
 	S.aimFov = 120
 	S.aimDistance = 600
@@ -10753,15 +10663,6 @@ addButton("СБРОСИТЬ ВСЁ", function()
 		pcall(f)
 	end
 end)
-
-addNote("Настройки и бинды живут до перезапуска игры.")
-
-addSection("ПОДСКАЗКА", "SETTINGS")
-
-addNote("Insert — меню по умолчанию. Свои бинды — во вкладке БИНДЫ.")
-addNote("Настройки живут до перезапуска игры. Скрипт можно запускать повторно — старый экземпляр удалится сам.")
-addNote("T-поза, заморозка анимаций и поворот на камеру — только локальные: другие игроки видят обычного персонажа.")
-addNote("ЭКРАН и ДВИЖЕНИЕ — в MISC, сброс и профиль — в CONFIG.")
 
 -- стартовая группа: MOVEMENT, первый подраздел
 selectGroup("MOVEMENT")
@@ -11326,7 +11227,7 @@ end)
 task.spawn(function()
 	local tips = {
 		"Insert — открыть / закрыть меню",
-		"NoClip = полёт + T-поза (тумблер), ПКМ — разморозка",
+		"NoClip = полёт + T-поза вместе, ПКМ — разморозка",
 		"Меню таскается за шапку",
 		"Invisible — MOVEMENT → INVISIBLE",
 		"Группы: MOVEMENT · AIM · ESP · VISUALS · WORLD · PLAYER · SETTINGS",
