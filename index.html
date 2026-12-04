@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CastDLC | Pre-release</title>
+    <title>CastDLC | Официальный сайт</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
@@ -17,8 +17,8 @@
         <ul class="nav-links">
             <li><a href="#features">Возможности</a></li>
             <li><a href="#demo">Интерфейс</a></li>
+            <li><a href="#mobile">Телефон</a></li>
             <li><a href="#changelog">Обновления</a></li>
-            <li><a href="#install">Установка</a></li>
             <li><a href="javascript:void(0)" onclick="toggleTheme()" id="theme-toggle" class="nav-links a">🌙 Тема</a></li>
             <li><a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord-nav">Discord</a></li>
             <li><a href="download.html" class="btn-nav">Скачать</a></li>
@@ -27,11 +27,12 @@
 
     <header class="hero reveal">
         <div class="hero-content">
-            <div class="badge" style="background: rgba(255, 100, 100, 0.1); color: #ff6464; border-color: rgba(255, 100, 100, 0.2);">Pre-release · v1.0.3</div>
+            <!-- СТАТУС РЕЛИЗА -->
+            <div class="badge" style="background: rgba(0, 255, 136, 0.1); color: #00ff88; border-color: rgba(0, 255, 136, 0.3);">Release · v1.0.4</div>
             <h1>Не просто скрипт.<br>Это твой арсенал.</h1>
             <p>Аимбот, ESP, Зимний оверлей, Эмоции и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
             <div class="buttons">
-                <a href="download.html" class="btn-primary">Скачать скрипт</a>
+                <a href="download.html" class="btn-primary">Скачать для ПК</a>
                 <a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord">Перейти в наш Discord</a>
             </div>
         </div>
@@ -84,12 +85,40 @@
         </div>
     </section>
 
+    <!-- СЕКЦИЯ ДЛЯ ТЕЛЕФОНА -->
+    <section id="mobile" class="mobile-section">
+        <div class="section-header reveal">
+            <h2>Версия для телефона</h2>
+            <p>Скоро станет доступна!</p>
+        </div>
+        <div class="mobile-card glass-card reveal">
+            <div class="icon-wrap" style="font-size: 32px;">📱</div>
+            <h3>CastDLC Mobile</h3>
+            <p>Мы активно работаем над адаптацией скрипта для мобильных устройств (Delta, Fluxus Mobile). Ожидайте в ближайшем будущем.</p>
+            <div class="coming-soon">COMING SOON</div>
+        </div>
+    </section>
+
     <section id="changelog" class="changelog">
         <div class="section-header reveal">
             <h2>История версий</h2>
         </div>
         <div class="timeline">
             
+            <!-- РЕЛИЗ 1.0.4 -->
+            <div class="timeline-item reveal">
+                <div class="timeline-dot" style="background: #00ff88; box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);"></div>
+                <div class="timeline-content glass-card">
+                    <div class="timeline-date" style="color: #00ff88;">РЕЛИЗ 1.0.4</div>
+                    <h4>Версия 1.0.4 (Release)</h4>
+                    <p>
+                        • <b>Полностью переписан ESP (теперь идеально работает)</b><br>
+                        • Немного обновлён байпасс античита<br>
+                        • Анонс мобильной версии (Coming Soon)
+                    </p>
+                </div>
+            </div>
+
             <!-- PRE-RELEASE 1.0.3 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot" style="background: #ff6464; box-shadow: 0 0 10px rgba(255, 100, 100, 0.5);"></div>
@@ -100,7 +129,7 @@
                         • Полностью новое меню (VISUALS)<br>
                         • Новый логотип<br>
                         • Обновлён Click Warp<br>
-                        • <b>Удалён Silent Aim (в этой версии)</b><br>
+                        • Удалён Silent Aim<br>
                         • 3D боксы в ESP (временно не работают)
                     </p>
                 </div>
@@ -110,7 +139,7 @@
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #a37aff;">ПАТЧ 1.0.2</div>
+                    <div class="timeline-date" style="color: #888;">ПАТЧ 1.0.2</div>
                     <h4>Версия 1.0.2 (Beta)</h4>
                     <p>
                         • Обновлён инвиз<br>
@@ -118,31 +147,6 @@
                         • Добавлен небольшой байпасс античита<br>
                         • Удалены лишние вкладки и функции
                     </p>
-                </div>
-            </div>
-
-            <!-- ПАТЧ 1.0.1 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #888;">ПАТЧ 1.0.1</div>
-                    <h4>Версия 1.0.1 (Beta)</h4>
-                    <p>
-                        • Исправлен Click Warp<br>
-                        • Обновлён инвиз<br>
-                        • В ноуклип добавлены 2 новые функции<br>
-                        • Изменён дизайн меню в скрипте
-                    </p>
-                </div>
-            </div>
-
-            <!-- ВЕРСИЯ 1.0.0 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #555;">БЕТА ТЕСТ</div>
-                    <h4>Версия 1.0.0 (Beta)</h4>
-                    <p>Первый релиз в бета-режиме. Добавлены: аимбот, ESP, зима, эмоции, меню и бинды.</p>
                 </div>
             </div>
         </div>
