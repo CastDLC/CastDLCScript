@@ -1,187 +1,143 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CastDLC | Официальный сайт</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
-</head>
-<body>
-    <canvas id="particles"></canvas>
-    <div class="bg-glow glow-1"></div>
-    <div class="bg-glow glow-2"></div>
+/* Базовые настройки */
+* {
+    margin: 0; padding: 0; box-sizing: border-box;
+    font-family: 'Manrope', sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
 
-    <nav class="navbar">
-        <div class="logo">CastDLC</div>
-        <ul class="nav-links">
-            <li><a href="#features">Возможности</a></li>
-            <li><a href="#demo">Интерфейс</a></li>
-            <li><a href="#mobile">Телефон</a></li>
-            <li><a href="#changelog">Обновления</a></li>
-            <li><a href="javascript:void(0)" onclick="toggleTheme()" id="theme-toggle" class="nav-links a">🌙 Тема</a></li>
-            <li><a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord-nav">Discord</a></li>
-            <li><a href="download.html" class="btn-nav">Скачать</a></li>
-        </ul>
-    </nav>
+body {
+    background-color: #050508; color: #ffffff; line-height: 1.6;
+    overflow-x: hidden; position: relative;
+}
 
-    <header class="hero reveal">
-        <div class="hero-content">
-            <!-- СТАТУС РЕЛИЗА -->
-            <div class="badge" style="background: rgba(0, 255, 136, 0.1); color: #00ff88; border-color: rgba(0, 255, 136, 0.3);">Release · v1.0.4</div>
-            <h1>Не просто скрипт.<br>Это твой арсенал.</h1>
-            <p>Аимбот, ESP, Зимний оверлей, Эмоции и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
-            <div class="buttons">
-                <a href="download.html" class="btn-primary">Скачать для ПК</a>
-                <a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord">Перейти в наш Discord</a>
-            </div>
-        </div>
-    </header>
+/* Частицы на фоне */
+#particles, #particles-dl {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    z-index: -1; pointer-events: none;
+}
 
-    <section id="features" class="features">
-        <div class="section-header reveal">
-            <h2>Что внутри?</h2>
-            <p>Функции, которые дают преимущество и не ломают игру.</p>
-        </div>
-        
-        <div class="glass-grid">
-            <div class="glass-card large reveal">
-                <div class="icon-wrap">🎯</div>
-                <h3>Аимбот</h3>
-                <p>Наводись на цель плавно. Настрой FOV, приоритеты (голова/тело) и предсказание движения для идеального попадания.</p>
-            </div>
-            
-            <div class="glass-card reveal">
-                <div class="icon-wrap">👁️</div>
-                <h3>ESP и Chams</h3>
-                <p>Видь врагов сквозь стены. Подсветка, никнеймы, полоса HP и дистанция до цели.</p>
-            </div>
-            
-            <div class="glass-card reveal">
-                <div class="icon-wrap">❄️</div>
-                <h3>Зимний оверлей</h3>
-                <p>Снегопад, северное сияние и морозные углы. Атмосфера зимы прямо в игре.</p>
-            </div>
+/* Атмосферные градиенты */
+.bg-glow { position: absolute; border-radius: 50%; filter: blur(120px); z-index: -2; opacity: 0.3; pointer-events: none; }
+.glow-1 { top: -10%; left: -10%; width: 600px; height: 600px; background: #7a4dff; animation: float 10s infinite alternate; }
+.glow-2 { top: 40%; right: -10%; width: 500px; height: 500px; background: #4da6ff; opacity: 0.2; animation: float 12s infinite alternate-reverse; }
 
-            <div class="glass-card wide reveal">
-                <div class="icon-wrap">✨</div>
-                <h3>Эмоции и Click Warp</h3>
-                <p>Танцуй, смейся или используй Dab. А также телепорт по клику с 3D-рамкой.</p>
-            </div>
-        </div>
-    </section>
+@keyframes float { 0% { transform: translate(0, 0); } 100% { transform: translate(30px, 30px); } }
 
-    <!-- ДЕМО-МЕНЮ (КАРТИНКА) -->
-    <section id="demo" class="demo-section">
-        <div class="section-header reveal">
-            <h2>Наш интерфейс</h2>
-            <p>Так выглядит меню CastDLC в игре.</p>
-        </div>
-        
-        <div class="demo-container reveal">
-            <div class="demo-image-wrapper">
-                <img src="menu-demo.png" alt="CastDLC Menu" class="demo-image">
-            </div>
-        </div>
-    </section>
+/* Навигация */
+.navbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 20px 50px; position: fixed; width: 100%; top: 0;
+    background: rgba(5, 5, 8, 0.6); backdrop-filter: blur(24px);
+    z-index: 1000; border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
 
-    <!-- СЕКЦИЯ ДЛЯ ТЕЛЕФОНА -->
-    <section id="mobile" class="mobile-section">
-        <div class="section-header reveal">
-            <h2>Версия для телефона</h2>
-            <p>Скоро станет доступна!</p>
-        </div>
-        <div class="mobile-card glass-card reveal">
-            <div class="icon-wrap" style="font-size: 32px;">📱</div>
-            <h3>CastDLC Mobile</h3>
-            <p>Мы активно работаем над адаптацией скрипта для мобильных устройств (Delta, Fluxus Mobile). Ожидайте в ближайшем будущем.</p>
-            <div class="coming-soon">COMING SOON</div>
-        </div>
-    </section>
+.logo { font-size: 22px; font-weight: 800; color: #fff; letter-spacing: -0.5px; }
+.nav-links { list-style: none; display: flex; gap: 35px; align-items: center; }
+.nav-links a { color: #a0a0a5; text-decoration: none; font-weight: 600; font-size: 14px; transition: color 0.3s, transform 0.2s; }
+.nav-links a:hover { color: #fff; transform: translateY(-2px); }
 
-    <section id="changelog" class="changelog">
-        <div class="section-header reveal">
-            <h2>История версий</h2>
-        </div>
-        <div class="timeline">
-            
-            <!-- РЕЛИЗ 1.0.4 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot" style="background: #00ff88; box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #00ff88;">РЕЛИЗ 1.0.4</div>
-                    <h4>Версия 1.0.4 (Release)</h4>
-                    <p>
-                        • <b>Полностью переписан ESP (теперь идеально работает)</b><br>
-                        • Немного обновлён байпасс античита<br>
-                        • Анонс мобильной версии (Coming Soon)
-                    </p>
-                </div>
-            </div>
+/* Кнопки */
+.btn-nav, .btn-primary, .btn-secondary, .btn-discord-nav, .btn-discord { 
+    transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s, background 0.3s, color 0.3s; 
+}
 
-            <!-- PRE-RELEASE 1.0.3 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot" style="background: #ff6464; box-shadow: 0 0 10px rgba(255, 100, 100, 0.5);"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #ff6464;">PRE-RELEASE 1.0.3</div>
-                    <h4>Версия 1.0.3 (Pre-release)</h4>
-                    <p>
-                        • Полностью новое меню (VISUALS)<br>
-                        • Новый логотип<br>
-                        • Обновлён Click Warp<br>
-                        • Удалён Silent Aim<br>
-                        • 3D боксы в ESP (временно не работают)
-                    </p>
-                </div>
-            </div>
+.btn-nav { background: #fff; color: #000 !important; padding: 10px 24px; border-radius: 100px; font-weight: 800; }
+.btn-nav:hover { transform: scale(1.05) translateY(-2px); box-shadow: 0 4px 15px rgba(255, 255, 255, 0.3); }
 
-            <!-- ПАТЧ 1.0.2 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #888;">ПАТЧ 1.0.2</div>
-                    <h4>Версия 1.0.2 (Beta)</h4>
-                    <p>
-                        • Обновлён инвиз<br>
-                        • Обновлена функция в ноуклипе<br>
-                        • Добавлен небольшой байпасс античита<br>
-                        • Удалены лишние вкладки и функции
-                    </p>
-                </div>
-            </div>
-        </div>
-    </section>
+.btn-discord-nav { background: #5865F2; color: #fff !important; padding: 10px 24px; border-radius: 100px; font-weight: 800; }
+.btn-discord-nav:hover { background: #4752C4; transform: translateY(-2px) scale(1.05); box-shadow: 0 4px 15px rgba(88, 101, 242, 0.4); }
 
-    <section id="install" class="install">
-        <div class="section-header reveal">
-            <h2>Как установить</h2>
-        </div>
-        <div class="steps-grid">
-            <div class="step glass-card reveal">
-                <div class="step-num">1</div>
-                <h3>Скачайте файл</h3>
-                <p>Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code></p>
-            </div>
-            <div class="step glass-card reveal">
-                <div class="step-num">2</div>
-                <h3>Откройте инжектор</h3>
-                <p>Запустите любой инжектор. Рекомендуем <a href="https://projectreal.gg/" target="_blank" class="btn-real-inline">Real</a>.</p>
-            </div>
-            <div class="step glass-card reveal">
-                <div class="step-num">3</div>
-                <h3>Запустите</h3>
-                <p>Вставьте наш код в инжектор и нажмите <b>Execute</b>. Нажмите <b>Insert</b> для меню.</p>
-            </div>
-        </div>
-    </section>
+/* Главный экран */
+.hero { padding: 180px 20px 100px; text-align: center; position: relative; z-index: 2; }
+.hero-content { max-width: 800px; margin: 0 auto; }
+.badge { display: inline-block; padding: 8px 18px; border-radius: 100px; font-size: 13px; font-weight: 800; margin-bottom: 24px; border: 1px solid transparent; }
+.hero-content h1 { font-size: 72px; font-weight: 800; line-height: 1.1; letter-spacing: -2px; margin-bottom: 24px; background: linear-gradient(to bottom, #fff 60%, #888 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-content p { font-size: 18px; color: #a0a0a5; margin-bottom: 40px; max-width: 600px; margin-left: auto; margin-right: auto; }
 
-    <footer>
-        <div class="footer-content reveal">
-            <div class="footer-logo">CastDLC</div>
-            <p>&copy; 2026 CastDLC. Все права защищены.</p>
-        </div>
-    </footer>
+.buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
+.btn-primary, .btn-secondary, .btn-discord { padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; display: inline-block; }
 
-    <script src="script.js"></script>
-</body>
-</html>
+.btn-primary { background: #fff; color: #000; box-shadow: 0 0 20px rgba(255, 255, 255, 0.1); }
+.btn-primary:hover { transform: scale(1.05) translateY(-3px); box-shadow: 0 0 30px rgba(163, 122, 255, 0.6); }
+
+.btn-discord { background: #5865F2; color: #fff; box-shadow: 0 0 20px rgba(88, 101, 242, 0.3); }
+.btn-discord:hover { background: #4752C4; transform: scale(1.05) translateY(-3px); box-shadow: 0 0 30px rgba(88, 101, 242, 0.6); }
+
+/* Секции */
+.section-header { text-align: center; margin-bottom: 60px; }
+.section-header h2 { font-size: 42px; font-weight: 800; margin-bottom: 12px; color: #fff; }
+.section-header p { color: #a0a0a5; font-size: 18px; }
+
+/* Карточки возможностей */
+.features { padding: 100px 50px; max-width: 1200px; margin: 0 auto; }
+.glass-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+.glass-card { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 24px; padding: 40px; backdrop-filter: blur(20px); transition: transform 0.4s, border-color 0.3s, background 0.3s; }
+.glass-card:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(163, 122, 255, 0.3); transform: translateY(-5px) scale(1.02); }
+.glass-card.large { grid-column: span 2; background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%); border: 1px solid rgba(255, 255, 255, 0.1); }
+
+.icon-wrap { width: 52px; height: 52px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 24px; }
+.glass-card h3 { font-size: 22px; font-weight: 800; margin-bottom: 12px; color: #fff; }
+.glass-card p { color: #a0a0a5; font-size: 15px; }
+
+/* Демо-меню (Картинка) */
+.demo-section { padding: 100px 50px; max-width: 900px; margin: 0 auto; }
+.demo-container { display: flex; justify-content: center; }
+.demo-image-wrapper { width: 100%; max-width: 800px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transition: transform 0.3s ease, box-shadow 0.3s ease; }
+.demo-image-wrapper:hover { transform: scale(1.02); box-shadow: 0 25px 60px rgba(163, 122, 255, 0.2); border-color: rgba(163, 122, 255, 0.3); }
+.demo-image { width: 100%; height: auto; display: block; }
+
+/* Таймлайн (История версий) */
+.changelog { padding: 100px 50px; max-width: 900px; margin: 0 auto; }
+.timeline { position: relative; padding-left: 30px; }
+.timeline::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.1); }
+.timeline-item { position: relative; margin-bottom: 40px; }
+.timeline-dot { position: absolute; left: -35px; top: 24px; width: 12px; height: 12px; border-radius: 50%; background: #a37aff; box-shadow: 0 0 10px rgba(163, 122, 255, 0.5); z-index: 2; }
+.timeline-content { padding: 30px; border-radius: 20px; }
+.timeline-date { font-size: 12px; font-weight: 800; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+.timeline-content h4 { font-size: 20px; font-weight: 800; margin-bottom: 8px; color: #fff; }
+.timeline-content p { color: #a0a0a5; font-size: 15px; }
+
+/* Установка */
+.install { padding: 100px 50px; max-width: 1200px; margin: 0 auto; }
+.steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.step { padding: 30px; border-radius: 20px; }
+.step-num { width: 40px; height: 40px; background: #a37aff; color: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; margin-bottom: 20px; box-shadow: 0 0 15px rgba(163, 122, 255, 0.4); }
+.step h3 { font-size: 18px; font-weight: 800; margin-bottom: 10px; color: #fff; }
+.step p { color: #a0a0a5; font-size: 15px; }
+.step code { background: rgba(255, 255, 255, 0.1); padding: 2px 8px; border-radius: 6px; font-family: monospace; color: #fff; }
+
+/* Кнопка Real */
+.btn-real-inline { display: inline-block; background: linear-gradient(135deg, #a37aff, #7a4dff); color: #fff !important; padding: 4px 10px; border-radius: 6px; font-weight: 800; text-decoration: none; font-size: 14px; box-shadow: 0 0 15px rgba(163, 122, 255, 0.4); transition: all 0.3s ease; }
+.btn-real-inline:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 0 25px rgba(163, 122, 255, 0.8); }
+
+/* Подвал */
+footer { padding: 60px; background: rgba(5, 5, 8, 0.8); border-top: 1px solid rgba(255, 255, 255, 0.05); text-align: center; backdrop-filter: blur(20px); }
+.footer-logo { font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 16px; }
+footer p { color: #555; font-size: 14px; }
+
+/* Анимации появления */
+.reveal { opacity: 1; transform: translateY(0); transition: opacity 0.8s ease, transform 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+body.js-enabled .reveal { opacity: 0; transform: translateY(40px); }
+body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
+
+/* Страница скачивания */
+.download-page { height: 100vh; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+.bg-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 25vw; font-weight: 800; color: rgba(255, 255, 255, 0.03); letter-spacing: -5px; white-space: nowrap; z-index: 1; user-select: none; pointer-events: none; }
+.bottom-gradient { position: absolute; bottom: 0; left: 0; width: 100%; height: 50vh; background: linear-gradient(to top, #000000 0%, transparent 100%); z-index: 2; pointer-events: none; }
+.download-center { position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 20px; }
+.btn-download-main { display: inline-block; padding: 24px 64px; font-size: 24px; font-weight: 800; color: #000; background: #fff; border-radius: 100px; text-decoration: none; transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); box-shadow: 0 0 30px rgba(255, 255, 255, 0.1); }
+.btn-download-main:hover { transform: scale(1.1) translateY(-5px); box-shadow: 0 0 50px rgba(163, 122, 255, 0.6); background: #f0f0ff; }
+.download-hint { color: #a0a0a5; font-size: 14px; font-weight: 600; }
+
+/* Адаптив */
+@media (max-width: 768px) {
+    .navbar { padding: 20px; }
+    .nav-links { display: none; }
+    .hero-content h1 { font-size: 48px; }
+    .glass-grid { grid-template-columns: 1fr; }
+    .glass-card.large { grid-column: span 1; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .features, .changelog, .install { padding: 60px 20px; }
+    .bg-text { font-size: 30vw; }
+    .btn-download-main { padding: 18px 40px; font-size: 18px; }
+}
