@@ -1,17 +1,15 @@
 document.body.classList.add('js-enabled');
 
-// 1. Плавная прокрутка
+// Прокрутка
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
         e.preventDefault();
         const target = document.querySelector(this.getAttribute('href'));
-        if (target) {
-            target.scrollIntoView({ behavior: 'smooth' });
-        }
+        if (target) target.scrollIntoView({ behavior: 'smooth' });
     });
 });
 
-// 2. Анимации появления (Reveal)
+// Анимации появления
 const revealElements = document.querySelectorAll('.reveal');
 const revealObserver = new IntersectionObserver((entries, observer) => {
     entries.forEach(entry => {
@@ -21,10 +19,9 @@ const revealObserver = new IntersectionObserver((entries, observer) => {
         }
     });
 }, { threshold: 0.15, rootMargin: "0px 0px -50px 0px" });
-
 revealElements.forEach(el => revealObserver.observe(el));
 
-// 3. Живой фон (Частицы)
+// Частицы
 function initParticles(canvasId) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -50,8 +47,7 @@ function initParticles(canvasId) {
             this.alpha = Math.random() * 0.5 + 0.1;
         }
         update() {
-            this.x += this.vx;
-            this.y += this.vy;
+            this.x += this.vx; this.y += this.vy;
             if (this.x < 0 || this.x > width) this.vx *= -1;
             if (this.y < 0 || this.y > height) this.vy *= -1;
         }
@@ -62,26 +58,18 @@ function initParticles(canvasId) {
             ctx.fill();
         }
     }
-
-    for (let i = 0; i < particleCount; i++) {
-        particles.push(new Particle());
-    }
-
+    for (let i = 0; i < particleCount; i++) particles.push(new Particle());
     function animate() {
         ctx.clearRect(0, 0, width, height);
-        particles.forEach(p => {
-            p.update();
-            p.draw();
-        });
+        particles.forEach(p => { p.update(); p.draw(); });
         requestAnimationFrame(animate);
     }
     animate();
 }
-
 if (document.getElementById('particles')) initParticles('particles');
 if (document.getElementById('particles-dl')) initParticles('particles-dl');
 
-// 4. Переключатель темы (Темная / Белая)
+// Тема
 function toggleTheme() {
     document.body.classList.toggle('light-theme');
     const btn = document.getElementById('theme-toggle');
@@ -93,31 +81,10 @@ function toggleTheme() {
         localStorage.setItem('theme', 'dark');
     }
 }
-
 if (localStorage.getItem('theme') === 'light') {
     document.body.classList.add('light-theme');
     document.addEventListener("DOMContentLoaded", () => {
         const btn = document.getElementById('theme-toggle');
         if(btn) btn.innerHTML = "☀️ Тема";
-    });
-}
-
-// 5. ЭФФЕКТ ЛУПЫ ДЛЯ ДЕМО-МЕНЮ
-const zoomContainer = document.getElementById('zoom-container');
-const zoomImage = document.getElementById('zoom-image');
-
-if (zoomContainer && zoomImage) {
-    zoomContainer.addEventListener('mousemove', (e) => {
-        const rect = zoomContainer.getBoundingClientRect();
-        // Вычисляем позицию мыши (от 0 до 1)
-        const x = (e.clientX - rect.left) / rect.width;
-        const y = (e.clientY - rect.top) / rect.height;
-
-        // Применяем зум (в 2 раза) и сдвигаем картинку
-        zoomImage.style.transform = `scale(2) translate(${(0.5 - x) * 100}%, ${(0.5 - y) * 100}%)`;
-    });
-
-    zoomContainer.addEventListener('mouseleave', () => {
-        zoomImage.style.transform = 'scale(1) translate(0, 0)';
     });
 }
