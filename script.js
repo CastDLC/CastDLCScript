@@ -1,6 +1,5 @@
 document.body.classList.add('js-enabled');
 
-// Прокрутка
 document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     anchor.addEventListener('click', function (e) {
         e.preventDefault();
@@ -9,7 +8,6 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     });
 });
 
-// Анимации появления
 const revealElements = document.querySelectorAll('.reveal');
 const revealObserver = new IntersectionObserver((entries, observer) => {
     entries.forEach(entry => {
@@ -21,14 +19,13 @@ const revealObserver = new IntersectionObserver((entries, observer) => {
 }, { threshold: 0.15, rootMargin: "0px 0px -50px 0px" });
 revealElements.forEach(el => revealObserver.observe(el));
 
-// Частицы
 function initParticles(canvasId) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     let width, height;
     let particles = [];
-    const particleCount = 50;
+    const particleCount = 40;
 
     function resize() {
         width = canvas.width = window.innerWidth;
@@ -68,23 +65,3 @@ function initParticles(canvasId) {
 }
 if (document.getElementById('particles')) initParticles('particles');
 if (document.getElementById('particles-dl')) initParticles('particles-dl');
-
-// Тема
-function toggleTheme() {
-    document.body.classList.toggle('light-theme');
-    const btn = document.getElementById('theme-toggle');
-    if (document.body.classList.contains('light-theme')) {
-        btn.innerHTML = "☀️ Тема";
-        localStorage.setItem('theme', 'light');
-    } else {
-        btn.innerHTML = "🌙 Тема";
-        localStorage.setItem('theme', 'dark');
-    }
-}
-if (localStorage.getItem('theme') === 'light') {
-    document.body.classList.add('light-theme');
-    document.addEventListener("DOMContentLoaded", () => {
-        const btn = document.getElementById('theme-toggle');
-        if(btn) btn.innerHTML = "☀️ Тема";
-    });
-}
