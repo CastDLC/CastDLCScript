@@ -33,15 +33,15 @@ body { background-color: #050508; color: #fff; line-height: 1.6; overflow-x: hid
 .hero-content h1 { font-size: 72px; font-weight: 800; line-height: 1.1; letter-spacing: -2px; margin-bottom: 24px; background: linear-gradient(to bottom, #fff 60%, #888 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
 .hero-content p { font-size: 18px; color: #a0a0a5; margin-bottom: 40px; max-width: 600px; margin-left: auto; margin-right: auto; }
 
-.buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
-.btn-primary { background: #fff; color: #000; padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; transition: 0.3s; }
+.buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; align-items: center; }
+.btn-primary { background: #fff; color: #000; padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; height: 56px; }
 .btn-primary:hover { transform: scale(1.05) translateY(-3px); box-shadow: 0 0 30px rgba(163, 122, 255, 0.6); }
-.btn-discord { background: #5865F2; color: #fff; padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; transition: 0.3s; }
+.btn-discord { background: #5865F2; color: #fff; padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; height: 56px; }
 .btn-discord:hover { background: #4752C4; transform: scale(1.05) translateY(-3px); }
 
 /* Кнопка Real */
-.btn-real-inline { display: inline-block; background: linear-gradient(135deg, #a37aff, #7a4dff); color: #fff !important; padding: 8px 18px; border-radius: 8px; font-weight: 800; text-decoration: none; font-size: 14px; box-shadow: 0 0 15px rgba(163, 122, 255, 0.4); transition: 0.3s; }
-.btn-real-inline:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 0 25px rgba(163, 122, 255, 0.8); }
+.btn-real-inline { display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #a37aff, #7a4dff); color: #fff !important; padding: 0 28px; height: 56px; border-radius: 12px; font-weight: 800; text-decoration: none; font-size: 16px; box-shadow: 0 0 20px rgba(163, 122, 255, 0.3); transition: 0.3s; }
+.btn-real-inline:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 0 30px rgba(163, 122, 255, 0.8); background: linear-gradient(135deg, #b58cff, #8c5cff); }
 
 /* Секции */
 .section-header { text-align: center; margin-bottom: 60px; }
@@ -57,10 +57,11 @@ body { background-color: #050508; color: #fff; line-height: 1.6; overflow-x: hid
 .glass-card h3 { font-size: 22px; font-weight: 800; margin-bottom: 12px; color: #fff; }
 .glass-card p { color: #a0a0a5; font-size: 15px; }
 
-/* Демо */
-.demo-section { padding: 100px 50px; max-width: 900px; margin: 0 auto; }
+/* Демо галерея */
+.demo-section { padding: 100px 50px; max-width: 1100px; margin: 0 auto; }
 .demo-container { display: flex; justify-content: center; }
-.demo-image-wrapper { width: 100%; max-width: 800px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transition: 0.3s; }
+.demo-gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; width: 100%; }
+.demo-image-wrapper { width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transition: 0.3s; }
 .demo-image-wrapper:hover { transform: scale(1.02); }
 .demo-image { width: 100%; height: auto; display: block; }
 
@@ -95,7 +96,7 @@ body.js-enabled .reveal { opacity: 0; transform: translateY(40px); }
 body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
 
 /* Страница скачивания */
-.download-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; padding: 40px 20px; }
+.download-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; overflow-y: auto; position: relative; padding: 40px 20px; }
 .bg-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 20vw; font-weight: 800; color: rgba(255, 255, 255, 0.02); letter-spacing: -5px; white-space: nowrap; z-index: 1; pointer-events: none; }
 .bottom-gradient { position: absolute; bottom: 0; left: 0; width: 100%; height: 50vh; background: linear-gradient(to top, #000000 0%, transparent 100%); z-index: 2; pointer-events: none; }
 .download-center { position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 800px; }
@@ -124,12 +125,13 @@ body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
 
 .real-section { margin: 20px 0; display: flex; align-items: center; gap: 15px; }
 .real-section p { color: #888; font-size: 14px; }
+.real-section .btn-real-inline { height: 44px; padding: 0 20px; font-size: 14px; border-radius: 10px; }
 
-.back-link { color: #888; text-decoration: none; font-size: 14px; transition: 0.3s; }
+.back-link { color: #888; text-decoration: none; font-size: 14px; transition: 0.3s; margin-top: 10px; }
 .back-link:hover { color: #fff; }
 
 /* =========================================
-   АДАПТИВ И СКРЫТИЕ EXTERNAL НА ТЕЛЕФОНЕ
+   АДАПТИВ И МОБИЛЬНАЯ ВЕРСИЯ
    ========================================= */
 @media (max-width: 768px) {
     .navbar { padding: 20px; }
@@ -140,9 +142,23 @@ body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
     .steps-grid { grid-template-columns: 1fr; }
     .features, .changelog, .install { padding: 60px 20px; }
     .bg-text { font-size: 30vw; }
+
+    .demo-gallery { grid-template-columns: 1fr; }
+
+    .download-page {
+        align-items: flex-start !important;
+        padding-top: 80px !important;
+        padding-bottom: 40px !important;
+        height: auto !important;
+        min-height: 100vh;
+    }
+
     .download-options { flex-direction: column; align-items: center; }
     .download-card { width: 100%; max-width: 320px; }
-    
+
     /* СКРЫВАЕМ EXTERNAL НА МОБИЛЬНЫХ */
     .external-card { display: none !important; }
+
+    .real-section { flex-direction: column; gap: 10px; }
+    .real-section .btn-real-inline { width: 100%; max-width: 200px; }
 }
