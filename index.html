@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CastDLC | Официальный сайт</title>
+    <title>CastDLC | Official Site</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
@@ -15,66 +15,63 @@
     <nav class="navbar">
         <div class="logo">CastDLC</div>
         <ul class="nav-links">
-            <li><a href="#features">Возможности</a></li>
-            <li><a href="#demo">Интерфейс</a></li>
-            <li><a href="#changelog">Обновления</a></li>
-            <li><a href="#install">Установка</a></li>
+            <li><a href="#features" data-i18n="nav_features">Возможности</a></li>
+            <li><a href="#demo" data-i18n="nav_demo">Интерфейс</a></li>
+            <li><a href="#changelog" data-i18n="nav_changelog">Обновления</a></li>
+            <li><a href="#install" data-i18n="nav_install">Установка</a></li>
+            <li><a href="#" onclick="toggleLang()" id="lang-toggle" class="lang-btn">EN</a></li>
             <li><a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord-nav">Discord</a></li>
-            <li><a href="download.html" class="btn-nav">Скачать</a></li>
+            <li><a href="download.html" class="btn-nav" data-i18n="nav_download">Скачать</a></li>
         </ul>
     </nav>
 
     <header class="hero reveal">
         <div class="hero-content">
-            <div class="badge" style="background: rgba(255, 170, 0, 0.1); color: #ffaa00; border-color: rgba(255, 170, 0, 0.3);">Beta Test · v1.1.0</div>
-            <h1>Не просто скрипт.<br>Это твой арсенал.</h1>
-            <p>Аимбот, ESP, Fly, Noclip и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
+            <div class="badge" style="background: rgba(255, 170, 0, 0.1); color: #ffaa00; border-color: rgba(255, 170, 0, 0.3);" data-i18n="badge">Release · v2.0.0</div>
+            <h1 data-i18n="hero_title">Не просто скрипт.<br>Это твой арсенал.</h1>
+            <p data-i18n="hero_sub">Аимбот, ESP, Fly, Noclip и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
             <div class="buttons">
-                <a href="download.html" class="btn-primary">Скачать</a>
-                <a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord">Наш Discord</a>
+                <a href="download.html" class="btn-primary" data-i18n="btn_download">Скачать</a>
+                <a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord" data-i18n="btn_discord">Наш Discord</a>
+                <a href="https://projectreal.gg/" target="_blank" class="btn-real-inline" data-i18n="btn_real">Real</a>
             </div>
         </div>
     </header>
 
     <section id="features" class="features">
         <div class="section-header reveal">
-            <h2>Что внутри?</h2>
-            <p>Функции, которые дают преимущество и не ломают игру.</p>
+            <h2 data-i18n="feat_title">Что внутри?</h2>
+            <p data-i18n="feat_sub">Функции, которые дают преимущество и не ломают игру.</p>
         </div>
-        
         <div class="glass-grid">
             <div class="glass-card large reveal">
                 <div class="icon-wrap">🎯</div>
-                <h3>Аимбот и Сайлент Аим</h3>
-                <p>Наводись на цель плавно или подменяй лучи выстрела. Настрой FOV, приоритеты и предсказание движения.</p>
+                <h3 data-i18n="f1_title">Аимбот и Сайлент Аим</h3>
+                <p data-i18n="f1_desc">Наводись на цель плавно или подменяй лучи выстрела. Настрой FOV, приоритеты и предсказание движения.</p>
             </div>
-            
             <div class="glass-card reveal">
                 <div class="icon-wrap">👁️</div>
-                <h3>ESP и Chams</h3>
-                <p>Видь врагов сквозь стены. Подсветка, никнеймы, полоса HP и дистанция до цели.</p>
+                <h3 data-i18n="f2_title">ESP и Chams</h3>
+                <p data-i18n="f2_desc">Видь врагов сквозь стены. Подсветка, никнеймы, полоса HP и дистанция до цели.</p>
             </div>
-            
             <div class="glass-card reveal">
                 <div class="icon-wrap">🕊️</div>
-                <h3>Fly и Noclip</h3>
-                <p>Свободный полёт с регулировкой скорости и отключением коллизии.</p>
+                <h3 data-i18n="f3_title">Fly и Noclip</h3>
+                <p data-i18n="f3_desc">Свободный полёт с регулировкой скорости и отключением коллизии.</p>
             </div>
-
             <div class="glass-card wide reveal">
                 <div class="icon-wrap">✨</div>
-                <h3>Безопасность</h3>
-                <p>External-версия не внедряется в процесс. Античит (Hyperion) не видит твою активность.</p>
+                <h3 data-i18n="f4_title">Безопасность</h3>
+                <p data-i18n="f4_desc">External-версия не внедряется в процесс. Античит (Hyperion) не видит твою активность.</p>
             </div>
         </div>
     </section>
 
     <section id="demo" class="demo-section">
         <div class="section-header reveal">
-            <h2>Наш интерфейс</h2>
-            <p>Так выглядит меню CastDLC в игре.</p>
+            <h2 data-i18n="demo_title">Наш интерфейс</h2>
+            <p data-i18n="demo_sub">Так выглядит меню CastDLC в игре.</p>
         </div>
-        
         <div class="demo-container reveal">
             <div class="demo-image-wrapper">
                 <img src="screenshot.png" alt="CastDLC Menu" class="demo-image">
@@ -84,35 +81,31 @@
 
     <section id="changelog" class="changelog">
         <div class="section-header reveal">
-            <h2>История версий</h2>
+            <h2 data-i18n="changelog_title">История версий</h2>
         </div>
         <div class="timeline">
-            <!-- BETA 1.1.0 -->
             <div class="timeline-item reveal">
-                <div class="timeline-dot" style="background: #ffaa00; box-shadow: 0 0 10px rgba(255, 170, 0, 0.5);"></div>
+                <div class="timeline-dot" style="background: #00ff88; box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);"></div>
                 <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #ffaa00;">BETA 1.1.0</div>
-                    <h4>Версия 1.1.0 (Beta)</h4>
-                    <p>
-                        • Более стабильная работа<br>
-                        • Переделан Fly (плавнее)<br>
-                        • Добавлен обычный Noclip<br>
-                        • Немного обновлён байпасс<br>
-                        • Обновлено меню<br>
+                    <div class="timeline-date" style="color: #00ff88;" data-i18n="ch1_date">ОБНОВЛЕНИЕ 2.0.0</div>
+                    <h4 data-i18n="ch1_title">Версия 2.0.0 (Release)</h4>
+                    <p data-i18n="ch1_desc">
+                        • Полностью переписан External-чит<br>
+                        • Новый Fly и Noclip<br>
+                        • Обновлён байпасс<br>
                         • Обновлён лаунчер
                     </p>
                 </div>
             </div>
-
-            <!-- РЕЛИЗ 1.0.5 -->
             <div class="timeline-item reveal">
                 <div class="timeline-dot"></div>
                 <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #888;">РЕЛИЗ 1.0.5</div>
-                    <h4>Версия 1.0.5 (Release)</h4>
-                    <p>
-                        • Lua: добавлено предупреждение и обновлён байпасс<br>
-                        • External: лог событий, звуки меню, кнопка выгрузки и предупреждение
+                    <div class="timeline-date" style="color: #888;" data-i18n="ch2_date">BETA 1.1.0</div>
+                    <h4 data-i18n="ch2_title">Версия 1.1.0 (Beta)</h4>
+                    <p data-i18n="ch2_desc">
+                        • Переделан Fly<br>
+                        • Добавлен Noclip<br>
+                        • Обновлён байпасс
                     </p>
                 </div>
             </div>
@@ -121,23 +114,23 @@
 
     <section id="install" class="install">
         <div class="section-header reveal">
-            <h2>Как установить</h2>
+            <h2 data-i18n="install_title">Как установить</h2>
         </div>
         <div class="steps-grid">
             <div class="step glass-card reveal">
                 <div class="step-num">1</div>
-                <h3>Скачайте файл</h3>
-                <p>Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code> или <code>.exe</code></p>
+                <h3 data-i18n="st1_title">Скачайте файл</h3>
+                <p data-i18n="st1_desc">Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code> или <code>.exe</code></p>
             </div>
             <div class="step glass-card reveal">
                 <div class="step-num">2</div>
-                <h3>Откройте</h3>
-                <p>Для Lua: откройте инжектор. Для External: запустите <code>CastDLC-Launcher.exe</code>.</p>
+                <h3 data-i18n="st2_title">Откройте</h3>
+                <p data-i18n="st2_desc">Для Lua: откройте инжектор. Для External: запустите <code>CastDLC-Launcher.exe</code>.</p>
             </div>
             <div class="step glass-card reveal">
                 <div class="step-num">3</div>
-                <h3>Запустите</h3>
-                <p>Вставьте код и нажмите <b>Execute</b> (или запустите лаунчер).</p>
+                <h3 data-i18n="st3_title">Запустите</h3>
+                <p data-i18n="st3_desc">Вставьте код и нажмите <b>Execute</b> (или запустите лаунчер).</p>
             </div>
         </div>
     </section>
@@ -145,7 +138,7 @@
     <footer>
         <div class="footer-content reveal">
             <div class="footer-logo">CastDLC</div>
-            <p>&copy; 2026 CastDLC. Все права защищены.</p>
+            <p data-i18n="footer">&copy; 2026 CastDLC. Все права защищены.</p>
         </div>
     </footer>
 
