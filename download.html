@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Скачать CastDLC</title>
+    <title>Download CastDLC</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
@@ -13,39 +13,39 @@
     <div class="bottom-gradient"></div>
 
     <div class="download-center">
-        <!-- ПРЕДУПРЕЖДЕНИЕ -->
         <div class="warning-box">
             <span class="warning-icon">⚠️</span>
-            <p><b>Внимание!</b> Использование читов нарушает правила Roblox. Мы не несем ответственности за возможные блокировки аккаунта. Используйте на свой страх и риск.</p>
+            <p data-i18n="warning"><b>Внимание!</b> Использование читов нарушает правила Roblox. Мы не несем ответственности за возможные блокировки аккаунта. Используйте на свой страх и риск.</p>
         </div>
 
-        <h2 class="download-title">Выберите версию</h2>
+        <h2 class="download-title" data-i18n="dl_title">Выберите версию</h2>
         
         <div class="download-options">
-            <!-- Lua Скрипт -->
+            <!-- Lua -->
             <div class="download-card glass-card">
                 <div class="icon-wrap">📜</div>
-                <h3>Lua Скрипт</h3>
-                <p>Для инжекторов (Xeno, Delta, Solara)</p>
-                <a href="CastDLC.lua" download="CastDLC.lua" class="btn-download-main btn-lua">
-                    Скачать .lua
-                </a>
-                <span class="download-hint">Версия 1.0.5</span>
+                <h3>Lua Script</h3>
+                <p data-i18n="dl_lua_desc">Для инжекторов (Xeno, Delta, Solara)</p>
+                <a href="CastDLC.lua" download="CastDLC.lua" class="btn-download-main btn-lua" data-i18n="dl_lua_btn">Скачать .lua</a>
+                <span class="download-hint">v1.0.5</span>
             </div>
 
-            <!-- External Чит -->
-            <div class="download-card glass-card">
+            <!-- External (скрывается на мобильных) -->
+            <div class="download-card glass-card external-card">
                 <div class="icon-wrap">🖥️</div>
                 <h3>External Launcher</h3>
-                <p>Отдельное приложение (ESP и Fly)</p>
-                <a href="CastDLC-Launcher.exe" download="CastDLC-Launcher.exe" class="btn-download-main btn-external">
-                    Скачать .exe
-                </a>
-                <span class="download-hint">Версия 1.1.0 (Beta)</span>
+                <p data-i18n="dl_ext_desc">Отдельное приложение (ESP и Fly)</p>
+                <div class="status-badge unavailable" data-i18n="dl_ext_status">Временно не работает</div>
+                <span class="download-hint">v2.0.0 (Beta)</span>
             </div>
         </div>
         
-        <a href="index.html" class="back-link">← Вернуться на главную</a>
+        <div class="real-section">
+            <p data-i18n="dl_real_text">Рекомендуемый инжектор:</p>
+            <a href="https://projectreal.gg/" target="_blank" class="btn-real-inline" data-i18n="btn_real">Real</a>
+        </div>
+
+        <a href="index.html" class="back-link" data-i18n="back">← Вернуться на главную</a>
     </div>
 
     <script src="script.js"></script>
