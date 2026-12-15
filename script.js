@@ -1,211 +1,164 @@
-document.body.classList.add('js-enabled');
+/* Базовые настройки */
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Manrope', sans-serif; -webkit-font-smoothing: antialiased; }
+body { background-color: #050508; color: #fff; line-height: 1.6; overflow-x: hidden; position: relative; }
 
-const translations = {
-    ru: {
-        nav_features: "Возможности",
-        nav_demo: "Интерфейс",
-        nav_changelog: "Обновления",
-        nav_install: "Установка",
-        nav_download: "Скачать",
-        badge: "Release · v2.0.0",
-        hero_title: "Не просто скрипт.<br>Это твой арсенал.",
-        hero_sub: "Аимбот, ESP, Fly, Noclip и многое другое. Всё в одном месте, с удобным меню и умными биндами.",
-        btn_download: "Скачать",
-        btn_discord: "Наш Discord",
-        btn_real: "Real",
-        feat_title: "Что внутри?",
-        feat_sub: "Функции, которые дают преимущество и не ломают игру.",
-        f1_title: "Аимбот и Сайлент Аим",
-        f1_desc: "Наводись на цель плавно или подменяй лучи выстрела. Настрой FOV, приоритеты и предсказание движения.",
-        f2_title: "ESP и Chams",
-        f2_desc: "Видь врагов сквозь стены. Подсветка, никнеймы, полоса HP и дистанция до цели.",
-        f3_title: "Fly и Noclip",
-        f3_desc: "Свободный полёт с регулировкой скорости и отключением коллизии.",
-        f4_title: "Безопасность",
-        f4_desc: "External-версия не внедряется в процесс. Античит (Hyperion) не видит твою активность.",
-        demo_title: "Наш интерфейс",
-        demo_sub: "Так выглядит меню CastDLC в игре.",
-        changelog_title: "История версий",
-        ch1_date: "ОБНОВЛЕНИЕ 2.0.0",
-        ch1_title: "Версия 2.0.0 (Release)",
-        ch1_desc: "• Полностью переписан External-чит<br>• Новый Fly и Noclip<br>• Обновлён байпасс<br>• Обновлён лаунчер",
-        ch2_date: "BETA 1.1.0",
-        ch2_title: "Версия 1.1.0 (Beta)",
-        ch2_desc: "• Переделан Fly<br>• Добавлен Noclip<br>• Обновлён байпасс",
-        install_title: "Как установить",
-        st1_title: "Скачайте файл",
-        st1_desc: "Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code> или <code>.exe</code>",
-        st2_title: "Откройте",
-        st2_desc: "Для Lua: откройте инжектор. Для External: запустите <code>CastDLC-Launcher.exe</code>.",
-        st3_title: "Запустите",
-        st3_desc: "Вставьте код и нажмите <b>Execute</b> (или запустите лаунчер).",
-        footer: "&copy; 2026 CastDLC. Все права защищены.",
-        warning: "<b>Внимание!</b> Использование читов нарушает правила Roblox. Мы не несем ответственности за возможные блокировки аккаунта. Используйте на свой страх и риск.",
-        dl_title: "Выберите версию",
-        dl_lua_desc: "Для инжекторов (Xeno, Delta, Solara)",
-        dl_lua_btn: "Скачать .lua",
-        dl_ext_desc: "Отдельное приложение (ESP и Fly)",
-        dl_ext_status: "Временно не работает",
-        dl_real_text: "Рекомендуемый инжектор:",
-        back: "← Вернуться на главную"
-    },
-    en: {
-        nav_features: "Features",
-        nav_demo: "Interface",
-        nav_changelog: "Updates",
-        nav_install: "Installation",
-        nav_download: "Download",
-        badge: "Release · v2.0.0",
-        hero_title: "Not just a script.<br>It's your arsenal.",
-        hero_sub: "Aimbot, ESP, Fly, Noclip and much more. All in one place, with a convenient menu and smart binds.",
-        btn_download: "Download",
-        btn_discord: "Our Discord",
-        btn_real: "Real",
-        feat_title: "What's inside?",
-        feat_sub: "Features that give an advantage and don't break the game.",
-        f1_title: "Aimbot & Silent Aim",
-        f1_desc: "Aim smoothly or replace shot rays. Adjust FOV, priorities, and movement prediction.",
-        f2_title: "ESP & Chams",
-        f2_desc: "See enemies through walls. Highlight, nicknames, HP bar, and distance to target.",
-        f3_title: "Fly & Noclip",
-        f3_desc: "Free flight with speed adjustment and collision disabled.",
-        f4_title: "Security",
-        f4_desc: "External version does not inject into the process. Anti-cheat (Hyperion) does not see your activity.",
-        demo_title: "Our Interface",
-        demo_sub: "This is how the CastDLC menu looks in-game.",
-        changelog_title: "Version History",
-        ch1_date: "UPDATE 2.0.0",
-        ch1_title: "Version 2.0.0 (Release)",
-        ch1_desc: "• External cheat completely rewritten<br>• New Fly and Noclip<br>• Bypass updated<br>• Launcher updated",
-        ch2_date: "BETA 1.1.0",
-        ch2_title: "Version 1.1.0 (Beta)",
-        ch2_desc: "• Fly reworked<br>• Noclip added<br>• Bypass updated",
-        install_title: "How to install",
-        st1_title: "Download the file",
-        st1_desc: "Click the download button to save the script <code>.lua</code> or <code>.exe</code>",
-        st2_title: "Open",
-        st2_desc: "For Lua: open the executor. For External: run <code>CastDLC-Launcher.exe</code>.",
-        st3_title: "Run",
-        st3_desc: "Paste the code and press <b>Execute</b> (or run the launcher).",
-        footer: "&copy; 2026 CastDLC. All rights reserved.",
-        warning: "<b>Warning!</b> Using cheats violates Roblox rules. We are not responsible for possible account bans. Use at your own risk.",
-        dl_title: "Choose version",
-        dl_lua_desc: "For executors (Xeno, Delta, Solara)",
-        dl_lua_btn: "Download .lua",
-        dl_ext_desc: "Standalone app (ESP and Fly)",
-        dl_ext_status: "Temporarily unavailable",
-        dl_real_text: "Recommended executor:",
-        back: "← Back to home"
+/* Частицы */
+#particles, #particles-dl { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; }
+
+/* Градиенты */
+.bg-glow { position: absolute; border-radius: 50%; filter: blur(120px); z-index: -2; opacity: 0.3; pointer-events: none; }
+.glow-1 { top: -10%; left: -10%; width: 600px; height: 600px; background: #7a4dff; animation: float 10s infinite alternate; }
+.glow-2 { top: 40%; right: -10%; width: 500px; height: 500px; background: #4da6ff; opacity: 0.2; animation: float 12s infinite alternate-reverse; }
+@keyframes float { 0% { transform: translate(0, 0); } 100% { transform: translate(30px, 30px); } }
+
+/* Навигация */
+.navbar { display: flex; justify-content: space-between; align-items: center; padding: 20px 50px; position: fixed; width: 100%; top: 0; background: rgba(5, 5, 8, 0.6); backdrop-filter: blur(24px); z-index: 1000; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.logo { font-size: 22px; font-weight: 800; color: #fff; }
+.nav-links { list-style: none; display: flex; gap: 25px; align-items: center; }
+.nav-links a { color: #a0a0a5; text-decoration: none; font-weight: 600; font-size: 14px; transition: color 0.3s, transform 0.2s; }
+.nav-links a:hover { color: #fff; transform: translateY(-2px); }
+
+.lang-btn { background: rgba(255,255,255,0.05); padding: 6px 14px; border-radius: 8px; font-weight: 800; font-size: 12px; border: 1px solid rgba(255,255,255,0.1); color: #fff !important; cursor: pointer; transition: 0.2s; }
+.lang-btn:hover { background: rgba(255,255,255,0.15); }
+
+.btn-nav { background: #fff; color: #000 !important; padding: 10px 24px; border-radius: 100px; font-weight: 800; transition: 0.3s; }
+.btn-nav:hover { transform: scale(1.05) translateY(-2px); box-shadow: 0 4px 15px rgba(255, 255, 255, 0.3); }
+.btn-discord-nav { background: #5865F2; color: #fff !important; padding: 10px 24px; border-radius: 100px; font-weight: 800; transition: 0.3s; }
+.btn-discord-nav:hover { background: #4752C4; transform: translateY(-2px) scale(1.05); }
+
+/* Главный экран */
+.hero { padding: 180px 20px 100px; text-align: center; position: relative; z-index: 2; }
+.hero-content { max-width: 800px; margin: 0 auto; }
+.badge { display: inline-block; padding: 8px 18px; border-radius: 100px; font-size: 13px; font-weight: 800; margin-bottom: 24px; border: 1px solid transparent; }
+.hero-content h1 { font-size: 72px; font-weight: 800; line-height: 1.1; letter-spacing: -2px; margin-bottom: 24px; background: linear-gradient(to bottom, #fff 60%, #888 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+.hero-content p { font-size: 18px; color: #a0a0a5; margin-bottom: 40px; max-width: 600px; margin-left: auto; margin-right: auto; }
+
+.buttons { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; align-items: center; }
+.btn-primary { background: #fff; color: #000; padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; height: 56px; }
+.btn-primary:hover { transform: scale(1.05) translateY(-3px); box-shadow: 0 0 30px rgba(163, 122, 255, 0.6); }
+.btn-discord { background: #5865F2; color: #fff; padding: 16px 36px; border-radius: 12px; font-size: 16px; font-weight: 800; text-decoration: none; transition: 0.3s; display: inline-flex; align-items: center; justify-content: center; height: 56px; }
+.btn-discord:hover { background: #4752C4; transform: scale(1.05) translateY(-3px); }
+
+/* Кнопка Real */
+.btn-real-inline { display: inline-flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #a37aff, #7a4dff); color: #fff !important; padding: 0 28px; height: 56px; border-radius: 12px; font-weight: 800; text-decoration: none; font-size: 16px; box-shadow: 0 0 20px rgba(163, 122, 255, 0.3); transition: 0.3s; }
+.btn-real-inline:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 0 30px rgba(163, 122, 255, 0.8); background: linear-gradient(135deg, #b58cff, #8c5cff); }
+
+/* Секции */
+.section-header { text-align: center; margin-bottom: 60px; }
+.section-header h2 { font-size: 42px; font-weight: 800; margin-bottom: 12px; color: #fff; }
+.section-header p { color: #a0a0a5; font-size: 18px; }
+
+.features { padding: 100px 50px; max-width: 1200px; margin: 0 auto; }
+.glass-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+.glass-card { background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); border-radius: 24px; padding: 40px; backdrop-filter: blur(20px); transition: 0.4s; }
+.glass-card:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(163, 122, 255, 0.3); transform: translateY(-5px) scale(1.02); }
+.glass-card.large { grid-column: span 2; background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%); border: 1px solid rgba(255, 255, 255, 0.1); }
+.icon-wrap { width: 52px; height: 52px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 24px; }
+.glass-card h3 { font-size: 22px; font-weight: 800; margin-bottom: 12px; color: #fff; }
+.glass-card p { color: #a0a0a5; font-size: 15px; }
+
+/* Демо галерея */
+.demo-section { padding: 100px 50px; max-width: 1100px; margin: 0 auto; }
+.demo-container { display: flex; justify-content: center; }
+.demo-gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; width: 100%; }
+.demo-image-wrapper { width: 100%; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5); transition: 0.3s; }
+.demo-image-wrapper:hover { transform: scale(1.02); }
+.demo-image { width: 100%; height: auto; display: block; }
+
+/* Таймлайн */
+.changelog { padding: 100px 50px; max-width: 900px; margin: 0 auto; }
+.timeline { position: relative; padding-left: 30px; }
+.timeline::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: rgba(255, 255, 255, 0.1); }
+.timeline-item { position: relative; margin-bottom: 40px; }
+.timeline-dot { position: absolute; left: -35px; top: 24px; width: 12px; height: 12px; border-radius: 50%; background: #a37aff; box-shadow: 0 0 10px rgba(163, 122, 255, 0.5); z-index: 2; }
+.timeline-content { padding: 30px; border-radius: 20px; }
+.timeline-date { font-size: 12px; font-weight: 800; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 1px; }
+.timeline-content h4 { font-size: 20px; font-weight: 800; margin-bottom: 8px; color: #fff; }
+.timeline-content p { color: #a0a0a5; font-size: 15px; }
+
+/* Установка */
+.install { padding: 100px 50px; max-width: 1200px; margin: 0 auto; }
+.steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.step { padding: 30px; border-radius: 20px; }
+.step-num { width: 40px; height: 40px; background: #a37aff; color: #fff; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px; margin-bottom: 20px; }
+.step h3 { font-size: 18px; font-weight: 800; margin-bottom: 10px; color: #fff; }
+.step p { color: #a0a0a5; font-size: 15px; }
+.step code { background: rgba(255, 255, 255, 0.1); padding: 2px 8px; border-radius: 6px; font-family: monospace; color: #fff; }
+
+/* Подвал */
+footer { padding: 60px; background: rgba(5, 5, 8, 0.8); border-top: 1px solid rgba(255, 255, 255, 0.05); text-align: center; }
+.footer-logo { font-size: 22px; font-weight: 800; color: #fff; margin-bottom: 16px; }
+footer p { color: #555; font-size: 14px; }
+
+/* Анимации */
+.reveal { opacity: 1; transform: translateY(0); transition: 0.8s; }
+body.js-enabled .reveal { opacity: 0; transform: translateY(40px); }
+body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
+
+/* Страница скачивания */
+.download-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; overflow-y: auto; position: relative; padding: 40px 20px; }
+.bg-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 20vw; font-weight: 800; color: rgba(255, 255, 255, 0.02); letter-spacing: -5px; white-space: nowrap; z-index: 1; pointer-events: none; }
+.bottom-gradient { position: absolute; bottom: 0; left: 0; width: 100%; height: 50vh; background: linear-gradient(to top, #000000 0%, transparent 100%); z-index: 2; pointer-events: none; }
+.download-center { position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; width: 100%; max-width: 800px; }
+
+/* Предупреждение */
+.warning-box { display: flex; align-items: center; gap: 12px; background: rgba(255, 170, 0, 0.1); border: 1px solid rgba(255, 170, 0, 0.3); border-radius: 12px; padding: 15px 20px; margin-bottom: 30px; width: 100%; max-width: 600px; }
+.warning-icon { font-size: 24px; }
+.warning-box p { color: #ffaa00; font-size: 13px; line-height: 1.4; margin: 0; }
+
+/* Карточки скачивания */
+.download-title { font-size: 32px; font-weight: 800; color: #fff; margin-bottom: 30px; text-align: center; }
+.download-options { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-bottom: 30px; width: 100%; }
+.download-card { width: 280px; padding: 30px; text-align: center; border-radius: 20px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); transition: 0.3s; }
+.download-card:hover { transform: translateY(-5px); border-color: rgba(163, 122, 255, 0.3); }
+.download-card .icon-wrap { font-size: 36px; width: 70px; height: 70px; margin: 0 auto 15px; background: rgba(255, 255, 255, 0.05); border-radius: 18px; }
+.download-card h3 { color: #fff; font-size: 20px; margin-bottom: 8px; }
+.download-card p { color: #888; font-size: 13px; margin-bottom: 20px; }
+.btn-download-main { display: block; width: 100%; padding: 15px; font-size: 16px; font-weight: 800; border-radius: 12px; text-decoration: none; transition: 0.3s; border: none; }
+.btn-lua { background: #7a4dff; color: #fff; box-shadow: 0 0 20px rgba(122, 77, 255, 0.3); }
+.btn-lua:hover { background: #9666ff; transform: scale(1.02); }
+.btn-external { background: #fff; color: #000; }
+.btn-external:hover { background: #f0f0f0; transform: scale(1.02); }
+.download-hint { display: block; margin-top: 15px; font-size: 12px; color: #555; }
+
+.status-badge.unavailable { background: rgba(255, 100, 100, 0.15); color: #ff6464; border: 1px solid rgba(255, 100, 100, 0.3); padding: 10px; border-radius: 10px; font-weight: 800; font-size: 14px; margin-bottom: 15px; }
+
+.real-section { margin: 20px 0; display: flex; align-items: center; gap: 15px; }
+.real-section p { color: #888; font-size: 14px; }
+.real-section .btn-real-inline { height: 44px; padding: 0 20px; font-size: 14px; border-radius: 10px; }
+
+.back-link { color: #888; text-decoration: none; font-size: 14px; transition: 0.3s; margin-top: 10px; }
+.back-link:hover { color: #fff; }
+
+/* =========================================
+   АДАПТИВ И МОБИЛЬНАЯ ВЕРСИЯ
+   ========================================= */
+@media (max-width: 768px) {
+    .navbar { padding: 20px; }
+    .nav-links { display: none; }
+    .hero-content h1 { font-size: 48px; }
+    .glass-grid { grid-template-columns: 1fr; }
+    .glass-card.large { grid-column: span 1; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .features, .changelog, .install { padding: 60px 20px; }
+    .bg-text { font-size: 30vw; }
+
+    .demo-gallery { grid-template-columns: 1fr; }
+
+    .download-page {
+        align-items: flex-start !important;
+        padding-top: 80px !important;
+        padding-bottom: 40px !important;
+        height: auto !important;
+        min-height: 100vh;
     }
-};
 
-let currentLang = 'en';
+    .download-options { flex-direction: column; align-items: center; }
+    .download-card { width: 100%; max-width: 320px; }
 
-function applyLanguage(lang) {
-    currentLang = lang;
-    localStorage.setItem('castdlc_lang', lang);
-    document.documentElement.lang = lang;
-    
-    document.querySelectorAll('[data-i18n]').forEach(el => {
-        const key = el.getAttribute('data-i18n');
-        if (translations[lang][key]) {
-            el.innerHTML = translations[lang][key];
-        }
-    });
-    
-    const toggleBtn = document.getElementById('lang-toggle');
-    if (toggleBtn) {
-        toggleBtn.textContent = lang === 'ru' ? 'EN' : 'RU';
-    }
-}
+    /* СКРЫВАЕМ EXTERNAL НА МОБИЛЬНЫХ */
+    .external-card { display: none !important; }
 
-function toggleLang() {
-    applyLanguage(currentLang === 'ru' ? 'en' : 'ru');
-}
-
-(function initLang() {
-    const saved = localStorage.getItem('castdlc_lang');
-    if (saved) {
-        applyLanguage(saved);
-        return;
-    }
-    const userLang = (navigator.language || navigator.userLanguage || 'en').toLowerCase();
-    if (userLang.startsWith('ru')) {
-        applyLanguage('ru');
-    } else {
-        applyLanguage('en');
-    }
-})();
-
-document.querySelectorAll('a[href^="#"]').forEach(anchor => {
-    anchor.addEventListener('click', function (e) {
-        e.preventDefault();
-        const target = document.querySelector(this.getAttribute('href'));
-        if (target) target.scrollIntoView({ behavior: 'smooth' });
-    });
-});
-
-const revealElements = document.querySelectorAll('.reveal');
-const revealObserver = new IntersectionObserver((entries, observer) => {
-    entries.forEach(entry => {
-        if (entry.isIntersecting) {
-            entry.target.classList.add('active');
-            observer.unobserve(entry.target);
-        }
-    });
-}, { threshold: 0.15, rootMargin: "0px 0px -50px 0px" });
-revealElements.forEach(el => revealObserver.observe(el));
-
-function initParticles(canvasId) {
-    const canvas = document.getElementById(canvasId);
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    let width, height;
-    let particles = [];
-    const particleCount = 40;
-
-    function resize() {
-        width = canvas.width = window.innerWidth;
-        height = canvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    class Particle {
-        constructor() {
-            this.x = Math.random() * width;
-            this.y = Math.random() * height;
-            this.vx = (Math.random() - 0.5) * 0.5;
-            this.vy = (Math.random() - 0.5) * 0.5;
-            this.radius = Math.random() * 2 + 0.5;
-            this.alpha = Math.random() * 0.5 + 0.1;
-        }
-        update() {
-            this.x += this.vx; this.y += this.vy;
-            if (this.x < 0 || this.x > width) this.vx *= -1;
-            if (this.y < 0 || this.y > height) this.vy *= -1;
-        }
-        draw() {
-            ctx.beginPath();
-            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(163, 122, 255, ${this.alpha})`;
-            ctx.fill();
-        }
-    }
-    for (let i = 0; i < particleCount; i++) particles.push(new Particle());
-    function animate() {
-        ctx.clearRect(0, 0, width, height);
-        particles.forEach(p => { p.update(); p.draw(); });
-        requestAnimationFrame(animate);
-    }
-    animate();
-}
-if (document.getElementById('particles')) initParticles('particles');
-if (document.getElementById('particles-dl')) initParticles('particles-dl');
-
-// Скрытие External на мобильных
-if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
-    document.querySelectorAll('.external-card').forEach(el => {
-        el.style.display = 'none';
-    });
+    .real-section { flex-direction: column; gap: 10px; }
+    .real-section .btn-real-inline { width: 100%; max-width: 200px; }
 }
