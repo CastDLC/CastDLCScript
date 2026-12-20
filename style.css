@@ -217,4 +217,12 @@ body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
     .download-options { flex-direction: column; align-items: center; }
     .download-card { width: 100%; max-width: 320px; }
     .external-card { display: none !important; }
-    .real-section { flex-direction: column; gap: 10px
+    .real-section { flex-direction: column; gap: 10px; }
+    .real-section .btn-real-inline { width: 100%; max-width: 200px; }
+
+    /* На мобильных гирлянда статична (без интерактива) */
+    .garland-wrap { height: 20px; }
+    .bulb { width: 8px; height: 11px; margin-top: 8px; }
+    .garland-lights { padding: 0 1%; }
+    .bulb:nth-child(n+11) { display: none; }
+}
