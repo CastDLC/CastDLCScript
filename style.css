@@ -107,4 +107,43 @@ body.js-enabled .reveal.active { opacity: 1; transform: translateY(0); }
 
 .download-title { font-size: 32px; font-weight: 800; color: #fff; margin-bottom: 30px; text-align: center; }
 .download-options { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; margin-bottom: 30px; width: 100%; }
-.download-card { width: 280px; padding: 30px; text-align: center; border-radius: 20px; background: rgba(255, 255, 255, 0.03); border: 
+.download-card { width: 280px; padding: 30px; text-align: center; border-radius: 20px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.05); transition: 0.3s; }
+.download-card:hover { transform: translateY(-5px); border-color: rgba(163, 122, 255, 0.3); }
+.download-card .icon-wrap { font-size: 36px; width: 70px; height: 70px; margin: 0 auto 15px; background: rgba(255, 255, 255, 0.05); border-radius: 18px; }
+.download-card h3 { color: #fff; font-size: 20px; margin-bottom: 8px; }
+.download-card p { color: #888; font-size: 13px; margin-bottom: 20px; }
+.btn-download-main { display: block; width: 100%; padding: 15px; font-size: 16px; font-weight: 800; border-radius: 12px; text-decoration: none; transition: 0.3s; border: none; }
+.btn-lua { background: #7a4dff; color: #fff; box-shadow: 0 0 20px rgba(122, 77, 255, 0.3); }
+.btn-lua:hover { background: #9666ff; transform: scale(1.02); }
+.btn-external { background: #fff; color: #000; }
+.btn-external:hover { background: #f0f0f0; transform: scale(1.02); }
+.download-hint { display: block; margin-top: 15px; font-size: 12px; color: #555; }
+
+.real-section { margin: 20px 0; display: flex; align-items: center; gap: 15px; }
+.real-section p { color: #888; font-size: 14px; }
+.real-section .btn-real-inline { height: 44px; padding: 0 20px; font-size: 14px; border-radius: 10px; }
+
+.back-link { color: #888; text-decoration: none; font-size: 14px; transition: 0.3s; margin-top: 10px; }
+.back-link:hover { color: #fff; }
+
+@media (max-width: 768px) {
+    .navbar { padding: 20px; }
+    .nav-links { display: none; }
+    .hero-content h1 { font-size: 48px; }
+    .glass-grid { grid-template-columns: 1fr; }
+    .glass-card.large { grid-column: span 1; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .features, .changelog, .install { padding: 60px 20px; }
+    .bg-text { font-size: 30vw; }
+    .demo-gallery { grid-template-columns: 1fr; }
+    .download-page { align-items: flex-start !important; padding-top: 80px !important; padding-bottom: 40px !important; height: auto !important; min-height: 100vh; }
+    .download-options { flex-direction: column; align-items: center; }
+    .download-card { width: 100%; max-width: 320px; }
+    .external-card { display: none !important; }
+    .real-section { flex-direction: column; gap: 10px; }
+    .real-section .btn-real-inline { width: 100%; max-width: 200px; }
+    .garland-wrap { height: 20px; }
+    .bulb { width: 8px; height: 11px; margin-top: 8px; }
+    .garland-lights { padding: 0 1%; }
+    .bulb:nth-child(n+11) { display: none; }
+}
