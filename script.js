@@ -14,8 +14,8 @@ const translations = {
         f4_title: "Безопасность", f4_desc: "External-версия не внедряется в процесс. Античит (Hyperion) не видит твою активность.",
         demo_title: "Наш интерфейс", demo_sub: "Так выглядит меню CastDLC в игре.",
         changelog_title: "История версий",
-        ch1_date: "РЕЛИЗ 1.2.0", ch1_title: "Версия 1.2.0 (Release)", ch1_desc: "• Полностью переписан External-чит с нуля<br>• Спиды работают идеально без 268<br>• Без кернел-драйвера<br>• Почти ничего не детектится<br>• Обновлён лаунчер",
-        ch2_date: "BETA 1.1.0", ch2_title: "Версия 1.1.0 (Beta)", ch2_desc: "• Переделан Fly<br>• Добавлен Noclip<br>• Обновлён байпасс",
+        ch1_date: "ПАТЧ 1.2.0", ch1_title: "Версия 1.2.0 (Release)", ch1_desc: "• Обновлён под новые оффсеты<br>• Добавлен Fullbright<br>• Анти-флинг и Анти-АФК<br>• Исправлен TriggerBot<br>• ESP: off-screen стрелки, радар, скелетон<br>• Конфиги и автосохранение",
+        ch2_date: "РЕЛИЗ 1.1.0", ch2_title: "Версия 1.1.0 (Beta)", ch2_desc: "• Переделан Fly<br>• Добавлен Noclip<br>• Обновлён байпасс",
         install_title: "Как установить",
         st1_title: "Скачайте файл", st1_desc: "Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code> или <code>.exe</code>",
         st2_title: "Откройте", st2_desc: "Для Lua: откройте инжектор. Для External: запустите <code>CastDLC-Launcher.exe</code>.",
@@ -43,8 +43,8 @@ const translations = {
         f4_title: "Security", f4_desc: "External version does not inject into the process. Anti-cheat (Hyperion) does not see your activity.",
         demo_title: "Our Interface", demo_sub: "This is how the CastDLC menu looks in-game.",
         changelog_title: "Version History",
-        ch1_date: "RELEASE 1.2.0", ch1_title: "Version 1.2.0 (Release)", ch1_desc: "• External cheat completely rewritten from scratch<br>• Speeds work perfectly without 268<br>• No kernel driver<br>• Almost nothing detected<br>• Launcher updated",
-        ch2_date: "BETA 1.1.0", ch2_title: "Version 1.1.0 (Beta)", ch2_desc: "• Fly reworked<br>• Noclip added<br>• Bypass updated",
+        ch1_date: "PATCH 1.2.0", ch1_title: "Version 1.2.0 (Release)", ch1_desc: "• Updated to new offsets<br>• Added Fullbright<br>• Anti-Fling & Anti-AFK<br>• Fixed TriggerBot<br>• ESP: off-screen arrows, radar, skeleton<br>• Configs & autosave",
+        ch2_date: "RELEASE 1.1.0", ch2_title: "Version 1.1.0 (Beta)", ch2_desc: "• Fly reworked<br>• Noclip added<br>• Bypass updated",
         install_title: "How to install",
         st1_title: "Download the file", st1_desc: "Click the download button to save the script <code>.lua</code> or <code>.exe</code>",
         st2_title: "Open", st2_desc: "For Lua: open the executor. For External: run <code>CastDLC-Launcher.exe</code>.",
@@ -103,7 +103,6 @@ const revealObserver = new IntersectionObserver((entries, observer) => {
 }, { threshold: 0.15, rootMargin: "0px 0px -50px 0px" });
 revealElements.forEach(el => revealObserver.observe(el));
 
-// Частицы (старые)
 function initParticles(canvasId) {
     const canvas = document.getElementById(canvasId);
     if (!canvas) return;
@@ -178,51 +177,31 @@ if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(naviga
     document.querySelectorAll('.external-card').forEach(el => { el.style.display = 'none'; });
 }
 
-// === ИНТЕРАКТИВНАЯ ГИРЛЯНДА ===
+// Интерактивная гирлянда
 (function initGarland() {
     const bulbs = document.querySelectorAll('.bulb');
     if (!bulbs.length) return;
-
-    let mouseX = -9999, mouseY = -9999;
-    let rafId = null;
-
-    document.addEventListener('mousemove', (e) => {
-        mouseX = e.clientX; mouseY = e.clientY;
-        if (!rafId) rafId = requestAnimationFrame(updateGarland);
-    });
-
-    document.addEventListener('mouseleave', () => {
-        mouseX = -9999; mouseY = -9999;
-        if (!rafId) rafId = requestAnimationFrame(updateGarland);
-    });
-
+    let mouseX = -9999, mouseY = -9999, rafId = null;
+    document.addEventListener('mousemove', (e) => { mouseX = e.clientX; mouseY = e.clientY; if (!rafId) rafId = requestAnimationFrame(updateGarland); });
+    document.addEventListener('mouseleave', () => { mouseX = -9999; mouseY = -9999; if (!rafId) rafId = requestAnimationFrame(updateGarland); });
     function updateGarland() {
         rafId = null;
         bulbs.forEach((bulb) => {
             const rect = bulb.getBoundingClientRect();
-            const bulbX = rect.left + rect.width / 2;
-            const bulbY = rect.top + rect.height / 2;
-            const dx = mouseX - bulbX;
-            const dy = mouseY - bulbY;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const maxDist = 150;
-            const maxAngle = 18;
+            const bulbX = rect.left + rect.width / 2, bulbY = rect.top + rect.height / 2;
+            const dx = mouseX - bulbX, dy = mouseY - bulbY;
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            const maxDist = 150, maxAngle = 18;
             let angle = 0;
             if (dist < maxDist) {
                 const influence = 1 - dist / maxDist;
-                const dir = Math.sign(dx);
-                angle = dir * maxAngle * influence;
+                angle = Math.sign(dx) * maxAngle * influence;
             }
             bulb.style.transform = `rotate(${angle}deg)`;
         });
-        if (mouseX !== -9999 || mouseY !== -9999) {
-            rafId = requestAnimationFrame(updateGarland);
-        }
+        if (mouseX !== -9999 || mouseY !== -9999) rafId = requestAnimationFrame(updateGarland);
     }
-
     document.addEventListener('mouseout', (e) => {
-        if (!e.relatedTarget) {
-            bulbs.forEach(b => b.style.transform = 'rotate(0deg)');
-        }
+        if (!e.relatedTarget) bulbs.forEach(b => b.style.transform = 'rotate(0deg)');
     });
 })();
