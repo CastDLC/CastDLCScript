@@ -3,199 +3,68 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CastDLC | Official Site</title>
+    <title>Download CastDLC</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="download-page">
     <canvas id="snow"></canvas>
-    <canvas id="particles"></canvas>
-    <div class="bg-glow glow-1"></div>
-    <div class="bg-glow glow-2"></div>
+    <canvas id="particles-dl"></canvas>
+    <div class="bg-text">CastDLC</div>
+    <div class="bottom-gradient"></div>
 
-    <!-- ГИРЛЯНДА -->
-    <div class="garland-wrap">
-        <div class="garland-wire"></div>
-        <div class="garland-lights">
-            <span class="bulb" style="--i:0"></span>
-            <span class="bulb" style="--i:1"></span>
-            <span class="bulb" style="--i:2"></span>
-            <span class="bulb" style="--i:3"></span>
-            <span class="bulb" style="--i:4"></span>
-            <span class="bulb" style="--i:5"></span>
-            <span class="bulb" style="--i:6"></span>
-            <span class="bulb" style="--i:7"></span>
-            <span class="bulb" style="--i:8"></span>
-            <span class="bulb" style="--i:9"></span>
-            <span class="bulb" style="--i:10"></span>
-            <span class="bulb" style="--i:11"></span>
-            <span class="bulb" style="--i:12"></span>
-            <span class="bulb" style="--i:13"></span>
-            <span class="bulb" style="--i:14"></span>
-            <span class="bulb" style="--i:15"></span>
+    <div class="download-center reveal">
+        <div class="warning-box">
+            <span class="warning-icon">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#ffaa00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+            </span>
+            <p data-i18n="warning"><b>Внимание!</b> Использование читов нарушает правила Roblox. Мы не несем ответственности за возможные блокировки аккаунта. Используйте на свой страх и риск.</p>
         </div>
+
+        <h2 class="download-title" data-i18n="dl_title">Выберите версию</h2>
+        
+        <div class="download-options">
+            <div class="download-card glass-card">
+                <div class="icon-wrap">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                        <polyline points="14 2 14 8 20 8"/>
+                        <line x1="12" y1="18" x2="12" y2="12"/>
+                        <polyline points="9 15 12 18 15 15"/>
+                    </svg>
+                </div>
+                <h3>Lua Script</h3>
+                <p data-i18n="dl_lua_desc">Для инжекторов (Xeno, Delta, Solara)</p>
+                <a href="CastDLC.lua" download="CastDLC.lua" class="btn-download-main btn-lua" data-i18n="dl_lua_btn">Скачать .lua</a>
+                <span class="download-hint">v1.0.5</span>
+            </div>
+
+            <div class="download-card glass-card external-card">
+                <div class="icon-wrap">
+                    <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+                        <line x1="8" y1="21" x2="16" y2="21"/>
+                        <line x1="12" y1="17" x2="12" y2="21"/>
+                    </svg>
+                </div>
+                <h3>External Launcher</h3>
+                <p data-i18n="dl_ext_desc">Отдельное приложение (ESP и Fly)</p>
+                <a href="CastDLC-Launcher.exe" download="CastDLC-Launcher.exe" class="btn-download-main btn-external" data-i18n="dl_ext_btn">Скачать .exe</a>
+                <span class="download-hint">v1.3.0 (Патч)</span>
+            </div>
+        </div>
+        
+        <div class="real-section">
+            <p data-i18n="dl_real_text">Рекомендуемый инжектор:</p>
+            <a href="https://projectreal.gg/" target="_blank" class="btn-real-inline" data-i18n="btn_real">Real</a>
+        </div>
+
+        <a href="index.html" class="back-link" data-i18n="back">← Вернуться на главную</a>
     </div>
-
-    <nav class="navbar">
-        <div class="logo">CastDLC</div>
-        <ul class="nav-links">
-            <li><a href="#features" data-i18n="nav_features">Возможности</a></li>
-            <li><a href="#demo" data-i18n="nav_demo">Интерфейс</a></li>
-            <li><a href="#changelog" data-i18n="nav_changelog">Обновления</a></li>
-            <li><a href="#install" data-i18n="nav_install">Установка</a></li>
-            <li><a href="#" onclick="toggleLang()" id="lang-toggle" class="lang-btn">EN</a></li>
-            <li><a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord-nav">Discord</a></li>
-            <li><a href="download.html" class="btn-nav" data-i18n="nav_download">Скачать</a></li>
-        </ul>
-    </nav>
-
-    <header class="hero reveal">
-        <div class="hero-content">
-            <div class="badge" style="background: rgba(0, 255, 136, 0.1); color: #00ff88; border-color: rgba(0, 255, 136, 0.3);" data-i18n="badge">Release · v1.3.0</div>
-            <h1 data-i18n="hero_title">Не просто скрипт.<br>Это твой арсенал.</h1>
-            <p data-i18n="hero_sub">Аимбот, ESP, Fly, Noclip и многое другое. Всё в одном месте, с удобным меню и умными биндами.</p>
-            <div class="buttons">
-                <a href="download.html" class="btn-primary" data-i18n="btn_download">Скачать</a>
-                <a href="https://discord.gg/gcxbZ6zKTv" target="_blank" class="btn-discord" data-i18n="btn_discord">Наш Discord</a>
-                <a href="https://projectreal.gg/" target="_blank" class="btn-real-inline" data-i18n="btn_real">Real</a>
-            </div>
-        </div>
-    </header>
-
-    <section id="features" class="features">
-        <div class="section-header reveal">
-            <h2 data-i18n="feat_title">Что внутри?</h2>
-            <p data-i18n="feat_sub">Функции, которые дают преимущество и не ломают игру.</p>
-        </div>
-        <div class="glass-grid">
-            <div class="glass-card large reveal">
-                <div class="icon-wrap">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="12" cy="12" r="10"/>
-                        <circle cx="12" cy="12" r="3"/>
-                        <line x1="12" y1="2" x2="12" y2="6"/>
-                        <line x1="12" y1="18" x2="12" y2="22"/>
-                        <line x1="2" y1="12" x2="6" y2="12"/>
-                        <line x1="18" y1="12" x2="22" y2="12"/>
-                    </svg>
-                </div>
-                <h3 data-i18n="f1_title">Аимбот, Silent Aim и NPC Switch</h3>
-                <p data-i18n="f1_desc">Silent Aim и Aimbot работают на NPC и ботах. Настрой FOV, приоритеты, предсказание.</p>
-            </div>
-            <div class="glass-card reveal">
-                <div class="icon-wrap">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                        <circle cx="12" cy="12" r="3"/>
-                    </svg>
-                </div>
-                <h3 data-i18n="f2_title">ESP и 3D Box</h3>
-                <p data-i18n="f2_desc">Рамки, 3D-боксы, скелетон, радар, стрелки, HP и дистанция. Работает и на NPC.</p>
-            </div>
-            <div class="glass-card reveal">
-                <div class="icon-wrap">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-                    </svg>
-                </div>
-                <h3 data-i18n="f3_title">Fly и Noclip</h3>
-                <p data-i18n="f3_desc">Свободный полёт с регулировкой скорости и отключением коллизии.</p>
-            </div>
-            <div class="glass-card wide reveal">
-                <div class="icon-wrap">
-                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                    </svg>
-                </div>
-                <h3 data-i18n="f4_title">Безопасность</h3>
-                <p data-i18n="f4_desc">External-версия не внедряется в процесс. Античит (Hyperion) не видит твою активность.</p>
-            </div>
-        </div>
-    </section>
-
-    <section id="demo" class="demo-section">
-        <div class="section-header reveal">
-            <h2 data-i18n="demo_title">Наш интерфейс</h2>
-            <p data-i18n="demo_sub">Так выглядит меню CastDLC в игре.</p>
-        </div>
-        <div class="demo-container reveal">
-            <div class="demo-gallery">
-                <div class="demo-image-wrapper">
-                    <img src="menu-demo.png" alt="CastDLC Aiming" class="demo-image">
-                </div>
-                <div class="demo-image-wrapper">
-                    <img src="menu-demo2.png" alt="CastDLC Visuals" class="demo-image">
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="changelog" class="changelog">
-        <div class="section-header reveal">
-            <h2 data-i18n="changelog_title">История версий</h2>
-        </div>
-        <div class="timeline">
-            <!-- ПАТЧ 1.3.0 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot" style="background: #00ff88; box-shadow: 0 0 10px rgba(0, 255, 136, 0.5);"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #00ff88;" data-i18n="ch1_date">ПАТЧ 1.3.0</div>
-                    <h4 data-i18n="ch1_title">Версия 1.3.0 (Release)</h4>
-                    <p data-i18n="ch1_desc">
-                        • Переделан лаунчер<br>
-                        • Добавлен Silent Aim<br>
-                        • Добавлен 3D Box ESP<br>
-                        • Добавлен NPC Switch (WH, Aimbot, Silent Aim на NPC и ботах)<br>
-                        • Wallbang пока не работает
-                    </p>
-                </div>
-            </div>
-            <!-- ПАТЧ 1.2.0 -->
-            <div class="timeline-item reveal">
-                <div class="timeline-dot"></div>
-                <div class="timeline-content glass-card">
-                    <div class="timeline-date" style="color: #888;" data-i18n="ch2_date">ПАТЧ 1.2.0</div>
-                    <h4 data-i18n="ch2_title">Версия 1.2.0 (Release)</h4>
-                    <p data-i18n="ch2_desc">
-                        • Обновлён под новые оффсеты<br>
-                        • Fullbright, Анти-флинг, Анти-АФК<br>
-                        • ESP: стрелки, радар, скелетон<br>
-                        • Конфиги и автосохранение
-                    </p>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="install" class="install">
-        <div class="section-header reveal">
-            <h2 data-i18n="install_title">Как установить</h2>
-        </div>
-        <div class="steps-grid">
-            <div class="step glass-card reveal">
-                <div class="step-num">1</div>
-                <h3 data-i18n="st1_title">Скачайте файл</h3>
-                <p data-i18n="st1_desc">Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code> или <code>.exe</code></p>
-            </div>
-            <div class="step glass-card reveal">
-                <div class="step-num">2</div>
-                <h3 data-i18n="st2_title">Откройте</h3>
-                <p data-i18n="st2_desc">Для Lua: откройте инжектор. Для External: запустите <code>CastDLC-Launcher.exe</code>.</p>
-            </div>
-            <div class="step glass-card reveal">
-                <div class="step-num">3</div>
-                <h3 data-i18n="st3_title">Запустите</h3>
-                <p data-i18n="st3_desc">Вставьте код и нажмите <b>Execute</b> (или запустите лаунчер).</p>
-            </div>
-        </div>
-    </section>
-
-    <footer>
-        <div class="footer-content reveal">
-            <div class="footer-logo">CastDLC</div>
-            <p data-i18n="footer">&copy; 2026 CastDLC. Все права защищены.</p>
-        </div>
-    </footer>
 
     <script src="script.js"></script>
 </body>
