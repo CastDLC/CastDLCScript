@@ -3,19 +3,19 @@ document.body.classList.add('js-enabled');
 const translations = {
     ru: {
         nav_features: "Возможности", nav_demo: "Интерфейс", nav_changelog: "Обновления", nav_install: "Установка", nav_download: "Скачать",
-        badge: "Release · v1.2.0",
+        badge: "Release · v1.3.0",
         hero_title: "Не просто скрипт.<br>Это твой арсенал.",
         hero_sub: "Аимбот, ESP, Fly, Noclip и многое другое. Всё в одном месте, с удобным меню и умными биндами.",
         btn_download: "Скачать", btn_discord: "Наш Discord", btn_real: "Real",
         feat_title: "Что внутри?", feat_sub: "Функции, которые дают преимущество и не ломают игру.",
-        f1_title: "Аимбот и Сайлент Аим", f1_desc: "Наводись на цель плавно или подменяй лучи выстрела. Настрой FOV, приоритеты и предсказание движения.",
-        f2_title: "ESP и Chams", f2_desc: "Видь врагов сквозь стены. Подсветка, никнеймы, полоса HP и дистанция до цели.",
+        f1_title: "Аимбот и Silent Aim", f1_desc: "Silent Aim работает полностью. Настрой FOV, приоритеты, предсказание движения.",
+        f2_title: "ESP и 3D Box", f2_desc: "Рамки, 3D-боксы, скелетон, радар, off-screen стрелки, HP и дистанция.",
         f3_title: "Fly и Noclip", f3_desc: "Свободный полёт с регулировкой скорости и отключением коллизии.",
         f4_title: "Безопасность", f4_desc: "External-версия не внедряется в процесс. Античит (Hyperion) не видит твою активность.",
         demo_title: "Наш интерфейс", demo_sub: "Так выглядит меню CastDLC в игре.",
         changelog_title: "История версий",
-        ch1_date: "ПАТЧ 1.2.0", ch1_title: "Версия 1.2.0 (Release)", ch1_desc: "• Обновлён под новые оффсеты<br>• Добавлен Fullbright<br>• Анти-флинг и Анти-АФК<br>• Исправлен TriggerBot<br>• ESP: off-screen стрелки, радар, скелетон<br>• Конфиги и автосохранение",
-        ch2_date: "РЕЛИЗ 1.1.0", ch2_title: "Версия 1.1.0 (Beta)", ch2_desc: "• Переделан Fly<br>• Добавлен Noclip<br>• Обновлён байпасс",
+        ch1_date: "ПАТЧ 1.3.0", ch1_title: "Версия 1.3.0 (Release)", ch1_desc: "• Переделан лаунчер<br>• Добавлен Silent Aim<br>• Добавлен 3D Box ESP<br>• Wallbang пока не работает",
+        ch2_date: "ПАТЧ 1.2.0", ch2_title: "Версия 1.2.0 (Release)", ch2_desc: "• Обновлён под новые оффсеты<br>• Fullbright, Анти-флинг, Анти-АФК<br>• ESP: стрелки, радар, скелетон<br>• Конфиги и автосохранение",
         install_title: "Как установить",
         st1_title: "Скачайте файл", st1_desc: "Нажмите кнопку скачивания, чтобы сохранить скрипт <code>.lua</code> или <code>.exe</code>",
         st2_title: "Откройте", st2_desc: "Для Lua: откройте инжектор. Для External: запустите <code>CastDLC-Launcher.exe</code>.",
@@ -32,19 +32,19 @@ const translations = {
     },
     en: {
         nav_features: "Features", nav_demo: "Interface", nav_changelog: "Updates", nav_install: "Installation", nav_download: "Download",
-        badge: "Release · v1.2.0",
+        badge: "Release · v1.3.0",
         hero_title: "Not just a script.<br>It's your arsenal.",
         hero_sub: "Aimbot, ESP, Fly, Noclip and much more. All in one place, with a convenient menu and smart binds.",
         btn_download: "Download", btn_discord: "Our Discord", btn_real: "Real",
         feat_title: "What's inside?", feat_sub: "Features that give an advantage and don't break the game.",
-        f1_title: "Aimbot & Silent Aim", f1_desc: "Aim smoothly or replace shot rays. Adjust FOV, priorities, and movement prediction.",
-        f2_title: "ESP & Chams", f2_desc: "See enemies through walls. Highlight, nicknames, HP bar, and distance to target.",
+        f1_title: "Aimbot & Silent Aim", f1_desc: "Silent Aim works fully. Adjust FOV, priorities, movement prediction.",
+        f2_title: "ESP & 3D Box", f2_desc: "Boxes, 3D-boxes, skeleton, radar, off-screen arrows, HP and distance.",
         f3_title: "Fly & Noclip", f3_desc: "Free flight with speed adjustment and collision disabled.",
         f4_title: "Security", f4_desc: "External version does not inject into the process. Anti-cheat (Hyperion) does not see your activity.",
         demo_title: "Our Interface", demo_sub: "This is how the CastDLC menu looks in-game.",
         changelog_title: "Version History",
-        ch1_date: "PATCH 1.2.0", ch1_title: "Version 1.2.0 (Release)", ch1_desc: "• Updated to new offsets<br>• Added Fullbright<br>• Anti-Fling & Anti-AFK<br>• Fixed TriggerBot<br>• ESP: off-screen arrows, radar, skeleton<br>• Configs & autosave",
-        ch2_date: "RELEASE 1.1.0", ch2_title: "Version 1.1.0 (Beta)", ch2_desc: "• Fly reworked<br>• Noclip added<br>• Bypass updated",
+        ch1_date: "PATCH 1.3.0", ch1_title: "Version 1.3.0 (Release)", ch1_desc: "• Launcher reworked<br>• Added Silent Aim<br>• Added 3D Box ESP<br>• Wallbang not working yet",
+        ch2_date: "PATCH 1.2.0", ch2_title: "Version 1.2.0 (Release)", ch2_desc: "• Updated to new offsets<br>• Fullbright, Anti-Fling, Anti-AFK<br>• ESP: arrows, radar, skeleton<br>• Configs & autosave",
         install_title: "How to install",
         st1_title: "Download the file", st1_desc: "Click the download button to save the script <code>.lua</code> or <code>.exe</code>",
         st2_title: "Open", st2_desc: "For Lua: open the executor. For External: run <code>CastDLC-Launcher.exe</code>.",
@@ -140,7 +140,6 @@ function initParticles(canvasId) {
 if (document.getElementById('particles')) initParticles('particles');
 if (document.getElementById('particles-dl')) initParticles('particles-dl');
 
-// Снег
 const snowCanvas = document.getElementById('snow');
 if (snowCanvas) {
     const ctx = snowCanvas.getContext('2d');
@@ -172,12 +171,10 @@ if (snowCanvas) {
     })();
 }
 
-// Скрытие External на мобильных
 if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent)) {
     document.querySelectorAll('.external-card').forEach(el => { el.style.display = 'none'; });
 }
 
-// Интерактивная гирлянда
 (function initGarland() {
     const bulbs = document.querySelectorAll('.bulb');
     if (!bulbs.length) return;
